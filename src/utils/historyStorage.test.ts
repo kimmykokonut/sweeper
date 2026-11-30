@@ -9,6 +9,10 @@ import {
   groupHistoryByMatchup,
   saveRecentPlayerNames,
   loadRecentPlayerNames,
+  extractGameSetup,
+  saveLastGameSetup,
+  loadLastGameSetup,
+  LAST_SETUP_STORAGE_KEY,
   saveGameHistory,
   exportGameHistoryJson,
   parseAndValidateHistoryBackup,
@@ -312,6 +316,18 @@ describe("historyStorage (sweeper_game_history)", () => {
       expect(loadRecentPlayerNames(2)).toEqual(["Kim", "Matt"]);
     });
 
+    it("should keep 4-player team names separate from 2-player names", () => {
+      saveRecentPlayerNames(2, ["Kim", "Matt"], false);
+      saveRecentPlayerNames(4, ["Team Alpha", "Team Beta"], true);
+
+      expect(loadRecentPlayerNames(2, false)).toEqual(["Kim", "Matt"]);
+      expect(loadRecentPlayerNames(4, true)).toEqual([
+        "Team Alpha",
+        "Team Beta",
+      ]);
+      expect(loadRecentPlayerNames(4, false)).toBeNull();
+    });
+
     it("should fall back to most recent game in history when no explicit recent names saved", () => {
       const game = createSampleFinishedGame("game_fallback");
       saveFinishedGame(game);
@@ -319,6 +335,108 @@ describe("historyStorage (sweeper_game_history)", () => {
       // No explicit RECENT_PLAYERS_STORAGE_KEY exists yet
       const loaded = loadRecentPlayerNames(2);
       expect(loaded).toEqual(["Player 1", "Player 2"]);
+    });
+  });
+
+  describe("last game setup helpers", () => {
+    it("should return null when no setup or history exists", () => {
+      expect(loadLastGameSetup()).toBeNull();
+    });
+
+    it("should save and load a 3-player game setup with custom target", () => {
+      saveLastGameSetup({
+        playerCount: 3,
+        isTeams: false,
+        targetScore: 21,
+        playerNames: ["Alice", "Bob", "Charlie"],
+      });
+
+      expect(loadLastGameSetup()).toEqual({
+        playerCount: 3,
+        isTeams: false,
+        targetScore: 21,
+        playerNames: ["Alice", "Bob", "Charlie"],
+      });
+    });
+
+    it("should save and load a 4-player teams game setup", () => {
+      saveLastGameSetup({
+        playerCount: 4,
+        isTeams: true,
+        targetScore: 11,
+        playerNames: ["Team Red", "Team Blue"],
+      });
+
+      expect(loadLastGameSetup()).toEqual({
+        playerCount: 4,
+        isTeams: true,
+        targetScore: 11,
+        playerNames: ["Team Red", "Team Blue"],
+      });
+    });
+
+    it("should extract setup faithfully from a finished 3-player game", () => {
+      const threePlayerGame: GameState = {
+        id: "game_3p",
+        createdAt: 1700000000,
+        players: [
+          { id: "p1", name: "Alice" },
+          { id: "p2", name: "Bob" },
+          { id: "p3", name: "Charlie" },
+        ],
+        settings: { playerCount: 3, isTeams: false, targetScore: 15 },
+        isFinished: true,
+        winnerId: "p2",
+        rounds: [],
+      };
+
+      expect(extractGameSetup(threePlayerGame)).toEqual({
+        playerCount: 3,
+        isTeams: false,
+        targetScore: 15,
+        playerNames: ["Alice", "Bob", "Charlie"],
+      });
+    });
+
+    it("should fall back to the most recent finished game in history", () => {
+      const threePlayerGame: GameState = {
+        id: "game_hist_3p",
+        createdAt: 1700000000,
+        players: [
+          { id: "p1", name: "Alice" },
+          { id: "p2", name: "Bob" },
+          { id: "p3", name: "Charlie" },
+        ],
+        settings: { playerCount: 3, isTeams: false, targetScore: 21 },
+        isFinished: true,
+        winnerId: "p1",
+        rounds: [
+          {
+            roundNumber: 1,
+            scope: { p1: 1, p2: 0, p3: 0 },
+            carteWinnerId: "p1",
+            denariWinnerId: "p1",
+            settebelloWinnerId: "p1",
+            primieraWinnerId: "p1",
+            roundTotals: { p1: 5, p2: 0, p3: 0 },
+            cumulativeTotals: { p1: 21, p2: 10, p3: 8 },
+          },
+        ],
+      };
+
+      saveFinishedGame(threePlayerGame);
+
+      expect(loadLastGameSetup()).toEqual({
+        playerCount: 3,
+        isTeams: false,
+        targetScore: 21,
+        playerNames: ["Alice", "Bob", "Charlie"],
+      });
+    });
+
+    it("should handle corrupted JSON in LAST_SETUP_STORAGE_KEY gracefully", () => {
+      mockStorage[LAST_SETUP_STORAGE_KEY] = "{broken-json";
+      expect(loadLastGameSetup()).toBeNull();
     });
   });
 

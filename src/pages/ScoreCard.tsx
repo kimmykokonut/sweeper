@@ -1,16 +1,25 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, useLocation } from "react-router";
-import type { GameSettings, GameState, Player, RoundEntry } from "../types";
+import type {
+  GameSettings,
+  GameState,
+  LastGameSetup,
+  Player,
+  RoundEntry,
+} from "../types";
 import { useToast } from "../context/ToastContext";
 import GameSetup from "../components/GameSetup";
 import ScoreBoard from "../components/ScoreBoard";
 import RoundScoreModal from "../components/RoundScoreModal";
 import {
   clearGameState,
+  extractGameSetup,
   loadGameState,
+  loadLastGameSetup,
   recalculateGame,
   saveFinishedGame,
   saveGameState,
+  saveLastGameSetup,
   savePausedGame,
 } from "../utils/scorecardHelpers";
 
@@ -24,6 +33,9 @@ export default function ScoreCard() {
 
   const [savedGame, setSavedGame] = useState<GameState | null>(() =>
     loadGameState(),
+  );
+  const [lastSetup, setLastSetup] = useState<LastGameSetup | null>(() =>
+    loadLastGameSetup(),
   );
   const [game, setGame] = useState<GameState | null>(() => {
     const saved = loadGameState();
@@ -66,6 +78,12 @@ export default function ScoreCard() {
     }
   }, [autoRoundParam, primieraParam, setSearchParams]);
 
+  const rememberGameSetup = (sourceGame: GameState) => {
+    const setup = extractGameSetup(sourceGame);
+    saveLastGameSetup(setup);
+    setLastSetup(setup);
+  };
+
   // Save to localStorage when game changes
   const updateGame = (newGame: GameState | null) => {
     setGame(newGame);
@@ -74,6 +92,7 @@ export default function ScoreCard() {
       setSavedGame(newGame);
       if (newGame.isFinished) {
         saveFinishedGame(newGame);
+        rememberGameSetup(newGame);
       }
     } else {
       clearGameState();
@@ -98,6 +117,7 @@ export default function ScoreCard() {
       isFinished: false,
       winnerId: null,
     };
+    rememberGameSetup(newGame);
     updateGame(newGame);
     hideToast();
   };
@@ -168,6 +188,9 @@ export default function ScoreCard() {
   };
 
   const handleResetGame = () => {
+    if (game) {
+      rememberGameSetup(game);
+    }
     if (game?.isFinished) {
       saveFinishedGame(game);
       updateGame(null);
@@ -195,6 +218,7 @@ export default function ScoreCard() {
     return (
       <GameSetup
         existingGame={savedGame}
+        initialSetup={lastSetup}
         onResume={handleResumeGame}
         onPauseForLater={handlePauseForLater}
         onDiscardExisting={handleDiscardExisting}

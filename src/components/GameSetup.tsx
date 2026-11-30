@@ -1,13 +1,17 @@
 import { useState, useRef } from "react";
-import type { GameSettings, GameState, Player } from "../types";
+import type { GameSettings, GameState, LastGameSetup, Player } from "../types";
 import { CARD_DATA } from "../utils/cardData";
 import {
+  extractGameSetup,
+  loadLastGameSetup,
   loadRecentPlayerNames,
+  saveLastGameSetup,
   saveRecentPlayerNames,
 } from "../utils/scorecardHelpers";
 
 interface GameSetupProps {
   existingGame: GameState | null;
+  initialSetup?: LastGameSetup | null;
   onResume: () => void;
   onPauseForLater?: (game: GameState) => void;
   onDiscardExisting?: () => void;
@@ -16,53 +20,90 @@ interface GameSetupProps {
 
 export default function GameSetup({
   existingGame,
+  initialSetup,
   onResume,
   onPauseForLater,
   onDiscardExisting,
   onStartNewGame,
 }: GameSetupProps) {
-  const [playerCount, setPlayerCount] = useState<2 | 3 | 4>(2);
-  const [isTeams, setIsTeams] = useState<boolean>(false);
-  const [customTarget, setCustomTarget] = useState<string>("");
-  const [isCustomTarget, setIsCustomTarget] = useState<boolean>(false);
+  const [resolvedSetup] = useState<LastGameSetup | null>(() => {
+    if (initialSetup) return initialSetup;
+    const saved = loadLastGameSetup();
+    if (saved) return saved;
+    if (existingGame && existingGame.players.length >= 2) {
+      return extractGameSetup(existingGame);
+    }
+    return null;
+  });
+
+  const initialPlayerCount: 2 | 3 | 4 = resolvedSetup?.playerCount ?? 2;
+  const initialIsTeams =
+    initialPlayerCount === 4 && Boolean(resolvedSetup?.isTeams);
+  const initialTargetScore = resolvedSetup?.targetScore ?? 11;
+
+  const [playerCount, setPlayerCount] = useState<2 | 3 | 4>(initialPlayerCount);
+  const [isTeams, setIsTeams] = useState<boolean>(initialIsTeams);
+  const [customTarget, setCustomTarget] = useState<string>(
+    initialTargetScore !== 11 ? String(initialTargetScore) : "",
+  );
+  const [isCustomTarget, setIsCustomTarget] = useState<boolean>(
+    initialTargetScore !== 11,
+  );
   const customInputRef = useRef<HTMLInputElement>(null);
   const [playerNames, setPlayerNames] = useState<Record<number, string>>(() => {
-    const recent = loadRecentPlayerNames(2);
-    if (recent && recent.length >= 2) {
-      return {
-        0: recent[0] || "Player 1",
-        1: recent[1] || "Player 2",
-        2: recent[2] || "Player 3",
-        3: recent[3] || "Player 4",
-      };
-    }
+    const names =
+      resolvedSetup?.playerNames && resolvedSetup.playerNames.length >= 2
+        ? resolvedSetup.playerNames
+        : loadRecentPlayerNames(initialPlayerCount, initialIsTeams);
+    const defaultLabel = (index: number) =>
+      initialIsTeams && index < 2 ? `Team ${index + 1}` : `Player ${index + 1}`;
     return {
-      0: "Player 1",
-      1: "Player 2",
-      2: "Player 3",
-      3: "Player 4",
+      0: names?.[0] || defaultLabel(0),
+      1: names?.[1] || defaultLabel(1),
+      2: names?.[2] || defaultLabel(2),
+      3: names?.[3] || defaultLabel(3),
     };
   });
 
   const handlePlayerCountChange = (count: 2 | 3 | 4) => {
     setPlayerCount(count);
+    const nextIsTeams = count === 4 ? isTeams : false;
     if (count !== 4) {
       setIsTeams(false);
     }
-    const recent = loadRecentPlayerNames(count);
-    if (recent && recent.length >= count) {
+    const expectedCount = nextIsTeams ? 2 : count;
+    const recent = loadRecentPlayerNames(count, nextIsTeams);
+    if (recent && recent.length >= expectedCount) {
       setPlayerNames((prev) => {
         const updated = { ...prev };
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < expectedCount; i++) {
           if (recent[i]) updated[i] = recent[i];
         }
         return updated;
       });
+    } else if (!nextIsTeams) {
+      setPlayerNames((prev) => ({
+        ...prev,
+        0: prev[0] === "Team 1" ? "Player 1" : prev[0],
+        1: prev[1] === "Team 2" ? "Player 2" : prev[1],
+      }));
     }
   };
 
   const handleTeamsToggle = (teams: boolean) => {
     setIsTeams(teams);
+    const expectedCount = teams ? 2 : 4;
+    const recent = loadRecentPlayerNames(4, teams);
+    if (recent && recent.length >= expectedCount) {
+      setPlayerNames((prev) => {
+        const updated = { ...prev };
+        for (let i = 0; i < expectedCount; i++) {
+          if (recent[i]) updated[i] = recent[i];
+        }
+        return updated;
+      });
+      return;
+    }
     if (teams) {
       setPlayerNames((prev) => ({
         ...prev,
@@ -85,28 +126,35 @@ export default function GameSetup({
   const handleStart = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const actualCount = isTeams && playerCount === 4 ? 2 : playerCount;
+    const effectiveIsTeams = playerCount === 4 && isTeams;
+    const actualCount = effectiveIsTeams ? 2 : playerCount;
     const finalPlayers: Player[] = [];
 
     for (let i = 0; i < actualCount; i++) {
-      const defaultName = isTeams ? `Team ${i + 1}` : `Player ${i + 1}`;
+      const defaultName = effectiveIsTeams
+        ? `Team ${i + 1}`
+        : `Player ${i + 1}`;
       finalPlayers.push({
         id: `p${i + 1}`,
         name: playerNames[i]?.trim() || defaultName,
       });
     }
 
-    // Save recent player names for this player count so next time they are remembered
-    saveRecentPlayerNames(
-      actualCount,
-      finalPlayers.map((p) => p.name),
-    );
-
     const finalTarget = isCustomTarget ? parseInt(customTarget, 10) || 21 : 11;
+    const finalNames = finalPlayers.map((p) => p.name);
+
+    // Save recent player names and last setup so next new game remembers this configuration
+    saveRecentPlayerNames(playerCount, finalNames, effectiveIsTeams);
+    saveLastGameSetup({
+      playerCount,
+      isTeams: effectiveIsTeams,
+      targetScore: finalTarget,
+      playerNames: finalNames,
+    });
 
     onStartNewGame(finalPlayers, {
       playerCount,
-      isTeams: playerCount === 4 && isTeams,
+      isTeams: effectiveIsTeams,
       targetScore: finalTarget,
     });
   };

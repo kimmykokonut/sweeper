@@ -1,8 +1,9 @@
-import type { GameState } from "../types";
+import type { GameState, LastGameSetup } from "../types";
 import { loadGameHistory } from "./historyStorage";
 
 export const STORAGE_KEY = "sweeper_active_game";
 export const RECENT_PLAYERS_STORAGE_KEY = "sweeper_recent_players";
+export const LAST_SETUP_STORAGE_KEY = "sweeper_last_game_setup";
 
 /**
  * LocalStorage helpers for active game state
@@ -114,40 +115,160 @@ export function clearAllPausedGames(): void {
   }
 }
 
+function normalizePlayerCount(count: number): 2 | 3 | 4 {
+  if (count === 3 || count === 4) return count;
+  return 2;
+}
+
 /**
  * Remembered player names helpers for GameSetup
  */
-export function saveRecentPlayerNames(playerCount: number, names: string[]): void {
+export function saveRecentPlayerNames(
+  playerCount: number,
+  names: string[],
+  isTeams: boolean = false,
+): void {
   try {
     const raw = localStorage.getItem(RECENT_PLAYERS_STORAGE_KEY);
     const existing = raw ? JSON.parse(raw) : {};
-    existing[playerCount] = names;
+    const storageKey = isTeams ? `${playerCount}_teams` : String(playerCount);
+    existing[storageKey] = names;
     localStorage.setItem(RECENT_PLAYERS_STORAGE_KEY, JSON.stringify(existing));
   } catch (err) {
     console.error("Failed to save recent player names to localStorage", err);
   }
 }
 
-export function loadRecentPlayerNames(playerCount: number): string[] | null {
+export function loadRecentPlayerNames(
+  playerCount: number,
+  isTeams: boolean = false,
+): string[] | null {
   try {
     const raw = localStorage.getItem(RECENT_PLAYERS_STORAGE_KEY);
+    const storageKey = isTeams ? `${playerCount}_teams` : String(playerCount);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed[playerCount]) && parsed[playerCount].length > 0) {
-        return parsed[playerCount];
+      if (Array.isArray(parsed[storageKey]) && parsed[storageKey].length > 0) {
+        return parsed[storageKey];
       }
     }
     // Fallback: check most recent matching game from history
     const history = loadGameHistory();
-    const matchingGame = history.find(
-      (g) => g.players.length === (playerCount === 4 ? 4 : playerCount),
-    );
+    const matchingGame = history.find((g) => {
+      const gameIsTeams = Boolean(g.settings?.isTeams);
+      if (isTeams) {
+        return gameIsTeams && g.players.length === 2;
+      }
+      return (
+        !gameIsTeams &&
+        g.players.length === (playerCount === 4 ? 4 : playerCount)
+      );
+    });
     if (matchingGame) {
       return matchingGame.players.map((p) => p.name);
     }
     return null;
   } catch (err) {
     console.error("Failed to load recent player names from localStorage", err);
+    return null;
+  }
+}
+
+/**
+ * Last game setup persistence (player count, team mode, target score, names)
+ */
+export function extractGameSetup(game: GameState): LastGameSetup {
+  const playerCount = normalizePlayerCount(
+    game.settings?.playerCount ?? game.players.length,
+  );
+  const isTeams = playerCount === 4 && Boolean(game.settings?.isTeams);
+  const targetScore =
+    typeof game.settings?.targetScore === "number" &&
+    game.settings.targetScore > 0
+      ? game.settings.targetScore
+      : 11;
+
+  return {
+    playerCount,
+    isTeams,
+    targetScore,
+    playerNames: game.players.map((p) => p.name),
+  };
+}
+
+export function saveLastGameSetup(setup: LastGameSetup): void {
+  try {
+    const playerCount = normalizePlayerCount(setup.playerCount);
+    const normalized: LastGameSetup = {
+      playerCount,
+      isTeams: playerCount === 4 && Boolean(setup.isTeams),
+      targetScore:
+        typeof setup.targetScore === "number" && setup.targetScore > 0
+          ? setup.targetScore
+          : 11,
+      playerNames: setup.playerNames,
+    };
+    localStorage.setItem(LAST_SETUP_STORAGE_KEY, JSON.stringify(normalized));
+  } catch (err) {
+    console.error("Failed to save last game setup to localStorage", err);
+  }
+}
+
+export function loadLastGameSetup(): LastGameSetup | null {
+  try {
+    const raw = localStorage.getItem(LAST_SETUP_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (
+        parsed &&
+        typeof parsed === "object" &&
+        (parsed.playerCount === 2 ||
+          parsed.playerCount === 3 ||
+          parsed.playerCount === 4) &&
+        Array.isArray(parsed.playerNames)
+      ) {
+        const playerNames = parsed.playerNames.filter(
+          (n: unknown): n is string => typeof n === "string" && n.length > 0,
+        );
+        if (playerNames.length >= 2) {
+          const playerCount = parsed.playerCount as 2 | 3 | 4;
+          return {
+            playerCount,
+            isTeams: playerCount === 4 && Boolean(parsed.isTeams),
+            targetScore:
+              typeof parsed.targetScore === "number" && parsed.targetScore > 0
+                ? parsed.targetScore
+                : 11,
+            playerNames,
+          };
+        }
+      }
+    }
+
+    // Fallback: check most recent finished game from history
+    const history = loadGameHistory();
+    const latestGame = history[0];
+    if (latestGame && latestGame.players.length >= 2) {
+      const playerCount = normalizePlayerCount(
+        latestGame.settings?.playerCount ?? latestGame.players.length,
+      );
+      const isTeams = playerCount === 4 && Boolean(latestGame.settings?.isTeams);
+      const targetScore =
+        typeof latestGame.settings?.targetScore === "number" &&
+        latestGame.settings.targetScore > 0
+          ? latestGame.settings.targetScore
+          : 11;
+      return {
+        playerCount,
+        isTeams,
+        targetScore,
+        playerNames: latestGame.players.map((p) => p.name),
+      };
+    }
+
+    return null;
+  } catch (err) {
+    console.error("Failed to load last game setup from localStorage", err);
     return null;
   }
 }

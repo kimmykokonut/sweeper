@@ -38,6 +38,13 @@ export interface GameSettings {
   targetScore: number;
 }
 
+export interface LastGameSetup {
+  playerCount: 2 | 3 | 4;
+  isTeams: boolean;
+  targetScore: number;
+  playerNames: string[];
+}
+
 export interface RoundRawCounts {
   cards?: number;
   coins?: number;
