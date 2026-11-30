@@ -5,6 +5,7 @@ import type {
   HistoryValidationResult,
   MatchupSummary,
 } from "../types";
+import { normalizePlayerCount } from "./scorecardLogic";
 
 export const HISTORY_STORAGE_KEY = "sweeper_game_history";
 
@@ -184,7 +185,7 @@ export function parseAndValidateHistoryBackup(
               ? item.completedAt
               : Date.now(),
           settings: item.settings || {
-            playerCount: item.players.length,
+            playerCount: normalizePlayerCount(item.players.length),
             targetScore: 11,
           },
           winnerId: item.winnerId ?? null,

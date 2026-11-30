@@ -1,5 +1,6 @@
-import type { GameState, LastGameSetup } from "../types";
+import type { BaseGame, GameState, LastGameSetup, PlayerCount } from "../types";
 import { loadGameHistory } from "./historyStorage";
+import { normalizePlayerCount } from "./scorecardLogic";
 
 export const STORAGE_KEY = "sweeper_active_game";
 export const RECENT_PLAYERS_STORAGE_KEY = "sweeper_recent_players";
@@ -115,11 +116,6 @@ export function clearAllPausedGames(): void {
   }
 }
 
-function normalizePlayerCount(count: number): 2 | 3 | 4 {
-  if (count === 3 || count === 4) return count;
-  return 2;
-}
-
 /**
  * Remembered player names helpers for GameSetup
  */
@@ -175,9 +171,9 @@ export function loadRecentPlayerNames(
 }
 
 /**
- * Last game setup persistence (player count, team mode, target score, names)
+ * Last game setup persistence (settings & player names)
  */
-export function extractGameSetup(game: GameState): LastGameSetup {
+export function extractGameSetup(game: BaseGame): LastGameSetup {
   const playerCount = normalizePlayerCount(
     game.settings?.playerCount ?? game.players.length,
   );
@@ -189,23 +185,28 @@ export function extractGameSetup(game: GameState): LastGameSetup {
       : 11;
 
   return {
-    playerCount,
-    isTeams,
-    targetScore,
+    settings: {
+      playerCount,
+      isTeams,
+      targetScore,
+    },
     playerNames: game.players.map((p) => p.name),
   };
 }
 
 export function saveLastGameSetup(setup: LastGameSetup): void {
   try {
-    const playerCount = normalizePlayerCount(setup.playerCount);
+    const playerCount = normalizePlayerCount(setup.settings.playerCount);
     const normalized: LastGameSetup = {
-      playerCount,
-      isTeams: playerCount === 4 && Boolean(setup.isTeams),
-      targetScore:
-        typeof setup.targetScore === "number" && setup.targetScore > 0
-          ? setup.targetScore
-          : 11,
+      settings: {
+        playerCount,
+        isTeams: playerCount === 4 && Boolean(setup.settings.isTeams),
+        targetScore:
+          typeof setup.settings.targetScore === "number" &&
+          setup.settings.targetScore > 0
+            ? setup.settings.targetScore
+            : 11,
+      },
       playerNames: setup.playerNames,
     };
     localStorage.setItem(LAST_SETUP_STORAGE_KEY, JSON.stringify(normalized));
@@ -222,23 +223,28 @@ export function loadLastGameSetup(): LastGameSetup | null {
       if (
         parsed &&
         typeof parsed === "object" &&
-        (parsed.playerCount === 2 ||
-          parsed.playerCount === 3 ||
-          parsed.playerCount === 4) &&
+        parsed.settings &&
+        typeof parsed.settings === "object" &&
+        (parsed.settings.playerCount === 2 ||
+          parsed.settings.playerCount === 3 ||
+          parsed.settings.playerCount === 4) &&
         Array.isArray(parsed.playerNames)
       ) {
         const playerNames = parsed.playerNames.filter(
           (n: unknown): n is string => typeof n === "string" && n.length > 0,
         );
         if (playerNames.length >= 2) {
-          const playerCount = parsed.playerCount as 2 | 3 | 4;
+          const playerCount = parsed.settings.playerCount as PlayerCount;
           return {
-            playerCount,
-            isTeams: playerCount === 4 && Boolean(parsed.isTeams),
-            targetScore:
-              typeof parsed.targetScore === "number" && parsed.targetScore > 0
-                ? parsed.targetScore
-                : 11,
+            settings: {
+              playerCount,
+              isTeams: playerCount === 4 && Boolean(parsed.settings.isTeams),
+              targetScore:
+                typeof parsed.settings.targetScore === "number" &&
+                parsed.settings.targetScore > 0
+                  ? parsed.settings.targetScore
+                  : 11,
+            },
             playerNames,
           };
         }
@@ -249,21 +255,7 @@ export function loadLastGameSetup(): LastGameSetup | null {
     const history = loadGameHistory();
     const latestGame = history[0];
     if (latestGame && latestGame.players.length >= 2) {
-      const playerCount = normalizePlayerCount(
-        latestGame.settings?.playerCount ?? latestGame.players.length,
-      );
-      const isTeams = playerCount === 4 && Boolean(latestGame.settings?.isTeams);
-      const targetScore =
-        typeof latestGame.settings?.targetScore === "number" &&
-        latestGame.settings.targetScore > 0
-          ? latestGame.settings.targetScore
-          : 11;
-      return {
-        playerCount,
-        isTeams,
-        targetScore,
-        playerNames: latestGame.players.map((p) => p.name),
-      };
+      return extractGameSetup(latestGame);
     }
 
     return null;

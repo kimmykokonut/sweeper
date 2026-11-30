@@ -32,16 +32,16 @@ export interface Player {
   name: string;
 }
 
+export type PlayerCount = 2 | 3 | 4;
+
 export interface GameSettings {
-  playerCount: number;
+  playerCount: PlayerCount;
   isTeams?: boolean;
   targetScore: number;
 }
 
 export interface LastGameSetup {
-  playerCount: 2 | 3 | 4;
-  isTeams: boolean;
-  targetScore: number;
+  settings: GameSettings;
   playerNames: string[];
 }
 
@@ -62,25 +62,22 @@ export interface RoundEntry {
   rawCounts?: Record<string, RoundRawCounts>;
 }
 
-export interface GameState {
+export interface BaseGame {
   id: string;
   createdAt: number;
-  savedAt?: number;
   players: Player[];
   settings: GameSettings;
   rounds: RoundEntry[];
-  isFinished: boolean;
   winnerId: string | null;
 }
 
-export interface FinishedGame {
-  id: string;
-  createdAt: number;
+export interface GameState extends BaseGame {
+  savedAt?: number;
+  isFinished: boolean;
+}
+
+export interface FinishedGame extends BaseGame {
   completedAt: number;
-  players: Player[];
-  settings: GameSettings;
-  rounds: RoundEntry[];
-  winnerId: string | null;
   finalScores: Record<string, number>;
   totalScope: Record<string, number>;
 }

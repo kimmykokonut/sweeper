@@ -1,5 +1,11 @@
 import { useState, useRef } from "react";
-import type { GameSettings, GameState, LastGameSetup, Player } from "../types";
+import type {
+  GameSettings,
+  GameState,
+  LastGameSetup,
+  Player,
+  PlayerCount,
+} from "../types";
 import { CARD_DATA } from "../utils/cardData";
 import {
   extractGameSetup,
@@ -36,12 +42,14 @@ export default function GameSetup({
     return null;
   });
 
-  const initialPlayerCount: 2 | 3 | 4 = resolvedSetup?.playerCount ?? 2;
+  const initialPlayerCount: PlayerCount =
+    resolvedSetup?.settings.playerCount ?? 2;
   const initialIsTeams =
-    initialPlayerCount === 4 && Boolean(resolvedSetup?.isTeams);
-  const initialTargetScore = resolvedSetup?.targetScore ?? 11;
+    initialPlayerCount === 4 && Boolean(resolvedSetup?.settings.isTeams);
+  const initialTargetScore = resolvedSetup?.settings.targetScore ?? 11;
 
-  const [playerCount, setPlayerCount] = useState<2 | 3 | 4>(initialPlayerCount);
+  const [playerCount, setPlayerCount] =
+    useState<PlayerCount>(initialPlayerCount);
   const [isTeams, setIsTeams] = useState<boolean>(initialIsTeams);
   const [customTarget, setCustomTarget] = useState<string>(
     initialTargetScore !== 11 ? String(initialTargetScore) : "",
@@ -65,7 +73,7 @@ export default function GameSetup({
     };
   });
 
-  const handlePlayerCountChange = (count: 2 | 3 | 4) => {
+  const handlePlayerCountChange = (count: PlayerCount) => {
     setPlayerCount(count);
     const nextIsTeams = count === 4 ? isTeams : false;
     if (count !== 4) {
@@ -142,21 +150,20 @@ export default function GameSetup({
 
     const finalTarget = isCustomTarget ? parseInt(customTarget, 10) || 21 : 11;
     const finalNames = finalPlayers.map((p) => p.name);
+    const finalSettings: GameSettings = {
+      playerCount,
+      isTeams: effectiveIsTeams,
+      targetScore: finalTarget,
+    };
 
     // Save recent player names and last setup so next new game remembers this configuration
     saveRecentPlayerNames(playerCount, finalNames, effectiveIsTeams);
     saveLastGameSetup({
-      playerCount,
-      isTeams: effectiveIsTeams,
-      targetScore: finalTarget,
+      settings: finalSettings,
       playerNames: finalNames,
     });
 
-    onStartNewGame(finalPlayers, {
-      playerCount,
-      isTeams: effectiveIsTeams,
-      targetScore: finalTarget,
-    });
+    onStartNewGame(finalPlayers, finalSettings);
   };
 
   const numEntries = isTeams && playerCount === 4 ? 2 : playerCount;

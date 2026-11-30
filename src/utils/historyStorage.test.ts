@@ -345,32 +345,40 @@ describe("historyStorage (sweeper_game_history)", () => {
 
     it("should save and load a 3-player game setup with custom target", () => {
       saveLastGameSetup({
-        playerCount: 3,
-        isTeams: false,
-        targetScore: 21,
+        settings: {
+          playerCount: 3,
+          isTeams: false,
+          targetScore: 21,
+        },
         playerNames: ["Alice", "Bob", "Charlie"],
       });
 
       expect(loadLastGameSetup()).toEqual({
-        playerCount: 3,
-        isTeams: false,
-        targetScore: 21,
+        settings: {
+          playerCount: 3,
+          isTeams: false,
+          targetScore: 21,
+        },
         playerNames: ["Alice", "Bob", "Charlie"],
       });
     });
 
     it("should save and load a 4-player teams game setup", () => {
       saveLastGameSetup({
-        playerCount: 4,
-        isTeams: true,
-        targetScore: 11,
+        settings: {
+          playerCount: 4,
+          isTeams: true,
+          targetScore: 11,
+        },
         playerNames: ["Team Red", "Team Blue"],
       });
 
       expect(loadLastGameSetup()).toEqual({
-        playerCount: 4,
-        isTeams: true,
-        targetScore: 11,
+        settings: {
+          playerCount: 4,
+          isTeams: true,
+          targetScore: 11,
+        },
         playerNames: ["Team Red", "Team Blue"],
       });
     });
@@ -391,9 +399,11 @@ describe("historyStorage (sweeper_game_history)", () => {
       };
 
       expect(extractGameSetup(threePlayerGame)).toEqual({
-        playerCount: 3,
-        isTeams: false,
-        targetScore: 15,
+        settings: {
+          playerCount: 3,
+          isTeams: false,
+          targetScore: 15,
+        },
         playerNames: ["Alice", "Bob", "Charlie"],
       });
     });
@@ -427,9 +437,11 @@ describe("historyStorage (sweeper_game_history)", () => {
       saveFinishedGame(threePlayerGame);
 
       expect(loadLastGameSetup()).toEqual({
-        playerCount: 3,
-        isTeams: false,
-        targetScore: 21,
+        settings: {
+          playerCount: 3,
+          isTeams: false,
+          targetScore: 21,
+        },
         playerNames: ["Alice", "Bob", "Charlie"],
       });
     });

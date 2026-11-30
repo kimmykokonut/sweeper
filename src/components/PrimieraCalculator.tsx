@@ -13,7 +13,10 @@ import {
   primieraValues,
 } from "../utils/primieraCalculator";
 import CardSelector from "./CardSelector";
-import { saveGameState } from "../utils/scorecardHelpers";
+import {
+  normalizePlayerCount,
+  saveGameState,
+} from "../utils/scorecardHelpers";
 
 export interface PrimieraCalculatorProps {
   /**
@@ -225,7 +228,7 @@ export default function PrimieraCalculator({
       createdAt: Date.now(),
       players: activePlayers,
       settings: {
-        playerCount: activePlayers.length,
+        playerCount: normalizePlayerCount(activePlayers.length),
         targetScore: 11,
         isTeams: false,
       },

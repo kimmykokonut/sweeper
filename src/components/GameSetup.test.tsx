@@ -43,9 +43,11 @@ describe("GameSetup", () => {
       <GameSetup
         existingGame={null}
         initialSetup={{
-          playerCount: 3,
-          isTeams: false,
-          targetScore: 11,
+          settings: {
+            playerCount: 3,
+            isTeams: false,
+            targetScore: 11,
+          },
           playerNames: ["Alice", "Bob", "Charlie"],
         }}
         onResume={() => {}}
@@ -64,9 +66,11 @@ describe("GameSetup", () => {
 
   it("loads persisted 3-player setup and custom target score from localStorage", () => {
     saveLastGameSetup({
-      playerCount: 3,
-      isTeams: false,
-      targetScore: 21,
+      settings: {
+        playerCount: 3,
+        isTeams: false,
+        targetScore: 21,
+      },
       playerNames: ["Marco", "Giulia", "Luca"],
     });
 
@@ -90,9 +94,11 @@ describe("GameSetup", () => {
       <GameSetup
         existingGame={null}
         initialSetup={{
-          playerCount: 4,
-          isTeams: true,
-          targetScore: 11,
+          settings: {
+            playerCount: 4,
+            isTeams: true,
+            targetScore: 11,
+          },
           playerNames: ["Team Nord", "Team Sud"],
         }}
         onResume={() => {}}

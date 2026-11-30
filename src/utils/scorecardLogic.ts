@@ -1,7 +1,13 @@
 import type {
   Player,
+  PlayerCount,
   RoundEntry,
 } from "../types";
+
+export function normalizePlayerCount(count: number): PlayerCount {
+  if (count === 3 || count === 4) return count;
+  return 2;
+}
 
 /**
  * Calculates points scored by each player in a single round
