@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   CARD_DATA,
+  getCardBackImage,
   getCardData,
   getCardImage,
   loadSelectedDeck,
@@ -219,6 +220,24 @@ describe("cardData (40-card Italian Scopa deck)", () => {
 
       saveSelectedDeck("napoletane");
       expect(loadSelectedDeck()).toBe("napoletane");
+    });
+
+    it("getCardBackImage should return back assets for all seven decks", () => {
+      const allDecks = [
+        "bergamasche",
+        "bresciane",
+        "napoletane",
+        "piacentine",
+        "romagnole",
+        "sarde",
+        "siciliane",
+      ] as const;
+
+      for (const deck of allDecks) {
+        const backImg = getCardBackImage(deck);
+        expect(backImg).toBeTruthy();
+        expect(typeof backImg).toBe("string");
+      }
     });
   });
 });

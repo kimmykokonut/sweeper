@@ -101,16 +101,18 @@ const deckAssetModules = import.meta.glob<string>(
   { eager: true, import: "default" },
 );
 
-function initDeckImages(): Record<
-  DeckStyle,
-  Record<Suits, Record<CardValue, string>>
-> {
-  const images = {} as Record<
+function initDeckImages(): {
+  faces: Record<DeckStyle, Record<Suits, Record<CardValue, string>>>;
+  backs: Partial<Record<DeckStyle, string>>;
+} {
+  const faces = {} as Record<
     DeckStyle,
     Record<Suits, Record<CardValue, string>>
   >;
+  const backs: Partial<Record<DeckStyle, string>> = {};
+
   for (const opt of DECK_OPTIONS) {
-    images[opt.id] = {
+    faces[opt.id] = {
       coins: {} as Record<CardValue, string>,
       cups: {} as Record<CardValue, string>,
       clubs: {} as Record<CardValue, string>,
@@ -119,6 +121,15 @@ function initDeckImages(): Record<
   }
 
   for (const [filepath, imageSrc] of Object.entries(deckAssetModules)) {
+    const backMatch = filepath.match(/\/decks\/([^/]+)\/back\.[a-z]+$/);
+    if (backMatch) {
+      const [, deckName] = backMatch;
+      if (deckName in faces) {
+        backs[deckName as DeckStyle] = imageSrc;
+      }
+      continue;
+    }
+
     const match = filepath.match(/\/decks\/([^/]+)\/([a-z]+)-(\d+)\.[a-z]+$/);
     if (!match) continue;
 
@@ -126,15 +137,15 @@ function initDeckImages(): Record<
     const suit = SUIT_NAME_MAP[suitName];
     const cardVal = CARD_VALUES[parseInt(numStr, 10) - 1];
 
-    if (suit && cardVal && deckName in images) {
-      images[deckName as DeckStyle][suit][cardVal] = imageSrc;
+    if (suit && cardVal && deckName in faces) {
+      faces[deckName as DeckStyle][suit][cardVal] = imageSrc;
     }
   }
 
-  return images;
+  return { faces, backs };
 }
 
-const DECK_IMAGES = initDeckImages();
+const { faces: DECK_IMAGES, backs: DECK_BACK_IMAGES } = initDeckImages();
 
 export const CARD_DEFINITIONS: Record<
   Suits,
@@ -258,4 +269,10 @@ export const getCardImage = (
   deckStyle: DeckStyle = loadSelectedDeck(),
 ): string | undefined => {
   return DECK_IMAGES[deckStyle]?.[suit]?.[value];
+};
+
+export const getCardBackImage = (
+  deckStyle: DeckStyle = loadSelectedDeck(),
+): string | undefined => {
+  return DECK_BACK_IMAGES[deckStyle];
 };

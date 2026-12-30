@@ -62,6 +62,8 @@ export interface RoundEntry {
   rawCounts?: Record<string, RoundRawCounts>;
 }
 
+export type GameSource = "scorecard" | "cpu";
+
 export interface BaseGame {
   id: string;
   createdAt: number;
@@ -69,6 +71,8 @@ export interface BaseGame {
   settings: GameSettings;
   rounds: RoundEntry[];
   winnerId: string | null;
+  source?: GameSource;
+  cpuDifficulty?: CpuDifficulty;
 }
 
 export interface GameState extends BaseGame {
@@ -152,4 +156,17 @@ export interface ScopaRoundState {
 export interface ScopaRoundResult {
   roundEntry: Omit<RoundEntry, "cumulativeTotals">;
   primiera: Record<ScopaRole, { selection: CardSelections; score: number }>;
+}
+
+export interface CpuGameSetup {
+  playerName: string;
+  targetScore: number;
+  difficulty: CpuDifficulty;
+}
+
+export interface ActiveCpuMatch extends GameState {
+  source: "cpu";
+  cpuDifficulty: CpuDifficulty;
+  currentRound: ScopaRoundState;
+  lastRoundResult?: ScopaRoundResult | null;
 }

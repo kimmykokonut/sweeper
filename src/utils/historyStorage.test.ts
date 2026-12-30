@@ -18,6 +18,7 @@ import {
   parseAndValidateHistoryBackup,
   mergeGameHistories,
   HISTORY_STORAGE_KEY,
+  isCpuGame,
 } from "./scorecardHelpers";
 import type { GameState, Player } from "../types";
 
@@ -581,6 +582,56 @@ describe("historyStorage (sweeper_game_history)", () => {
       expect(merged[0].id).toBe("game_merge_3");
       expect(merged[1].id).toBe("game_merge_2");
       expect(merged[2].id).toBe("game_merge_1");
+    });
+  });
+
+  describe("CPU game history metadata & isolation", () => {
+    it("should preserve source and cpuDifficulty on save and JSON backup round-trip", () => {
+      const cpuGame: GameState = {
+        ...createSampleFinishedGame("cpu_game_1"),
+        players: [
+          { id: "human", name: "You" },
+          { id: "cpu", name: "CPU" },
+        ],
+        source: "cpu",
+        cpuDifficulty: "smart",
+      };
+
+      const saved = saveFinishedGame(cpuGame);
+      expect(saved?.source).toBe("cpu");
+      expect(saved?.cpuDifficulty).toBe("smart");
+      expect(isCpuGame(saved!)).toBe(true);
+
+      const exported = exportGameHistoryJson(loadGameHistory());
+      const parsed = parseAndValidateHistoryBackup(exported);
+      expect(parsed.isValid).toBe(true);
+      expect(parsed.games[0].source).toBe("cpu");
+      expect(parsed.games[0].cpuDifficulty).toBe("smart");
+    });
+
+    it("should treat legacy games without source as non-CPU games", () => {
+      const legacy = saveFinishedGame(createSampleFinishedGame("legacy_1"))!;
+      expect(legacy.source).toBeUndefined();
+      expect(isCpuGame(legacy)).toBe(false);
+    });
+
+    it("should ignore CPU games when falling back for Scorecard last game setup", () => {
+      const tableGame = createSampleFinishedGame("table_1");
+      saveFinishedGame(tableGame);
+
+      const cpuGame: GameState = {
+        ...createSampleFinishedGame("cpu_latest"),
+        players: [
+          { id: "human", name: "Solo" },
+          { id: "cpu", name: "CPU" },
+        ],
+        source: "cpu",
+        cpuDifficulty: "casual",
+      };
+      saveFinishedGame(cpuGame);
+
+      const setup = loadLastGameSetup();
+      expect(setup?.playerNames).toEqual(["Player 1", "Player 2"]);
     });
   });
 });

@@ -1,4 +1,5 @@
 import type {
+  BaseGame,
   FinishedGame,
   GameState,
   HistoryBackupPayload,
@@ -8,6 +9,10 @@ import type {
 import { normalizePlayerCount } from "./scorecardLogic";
 
 export const HISTORY_STORAGE_KEY = "sweeper_game_history";
+
+export function isCpuGame(game: Pick<BaseGame, "source">): boolean {
+  return game.source === "cpu";
+}
 
 export function saveFinishedGame(game: GameState): FinishedGame | null {
   if (!game.isFinished) {
@@ -48,6 +53,8 @@ export function saveFinishedGame(game: GameState): FinishedGame | null {
     winnerId: game.winnerId,
     finalScores,
     totalScope,
+    ...(game.source ? { source: game.source } : {}),
+    ...(game.cpuDifficulty ? { cpuDifficulty: game.cpuDifficulty } : {}),
   };
 
   let updatedHistory: FinishedGame[];

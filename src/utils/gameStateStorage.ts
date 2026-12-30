@@ -1,5 +1,5 @@
 import type { BaseGame, GameState, LastGameSetup, PlayerCount } from "../types";
-import { loadGameHistory } from "./historyStorage";
+import { isCpuGame, loadGameHistory } from "./historyStorage";
 import { normalizePlayerCount } from "./scorecardLogic";
 
 export const STORAGE_KEY = "sweeper_active_game";
@@ -148,9 +148,10 @@ export function loadRecentPlayerNames(
         return parsed[storageKey];
       }
     }
-    // Fallback: check most recent matching game from history
+    // Fallback: check most recent matching non-CPU game from history
     const history = loadGameHistory();
     const matchingGame = history.find((g) => {
+      if (isCpuGame(g)) return false;
       const gameIsTeams = Boolean(g.settings?.isTeams);
       if (isTeams) {
         return gameIsTeams && g.players.length === 2;
@@ -251,9 +252,9 @@ export function loadLastGameSetup(): LastGameSetup | null {
       }
     }
 
-    // Fallback: check most recent finished game from history
+    // Fallback: check most recent finished non-CPU game from history
     const history = loadGameHistory();
-    const latestGame = history[0];
+    const latestGame = history.find((g) => !isCpuGame(g));
     if (latestGame && latestGame.players.length >= 2) {
       return extractGameSetup(latestGame);
     }
