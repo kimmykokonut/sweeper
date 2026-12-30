@@ -112,3 +112,43 @@ export interface HistoryValidationResult {
   games: FinishedGame[];
   error?: string;
 }
+
+export type ScopaRole = "human" | "cpu";
+
+export interface ScopaCard {
+  id: string;
+  suit: Suits;
+  value: CardValue;
+  rank: number; // 1 (Ace) through 10 (King)
+}
+
+export interface ScopaMove {
+  card: ScopaCard;
+  captured: ScopaCard[]; // Empty array means discard onto the table
+}
+
+export interface ScopaLastPlay extends ScopaMove {
+  player: ScopaRole;
+  isScopa: boolean;
+  sweptTableCards?: ScopaCard[];
+  sweptBy?: ScopaRole | null;
+}
+
+export interface ScopaRoundState {
+  roundNumber: number;
+  dealer: ScopaRole;
+  currentTurn: ScopaRole;
+  stock: ScopaCard[];
+  table: ScopaCard[];
+  hands: Record<ScopaRole, ScopaCard[]>;
+  captured: Record<ScopaRole, ScopaCard[]>;
+  scope: Record<ScopaRole, number>;
+  lastCapturer: ScopaRole | null;
+  lastPlay: ScopaLastPlay | null;
+  isRoundOver: boolean;
+}
+
+export interface ScopaRoundResult {
+  roundEntry: Omit<RoundEntry, "cumulativeTotals">;
+  primiera: Record<ScopaRole, { selection: CardSelections; score: number }>;
+}

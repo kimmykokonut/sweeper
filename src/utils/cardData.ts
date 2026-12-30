@@ -69,24 +69,30 @@ export function useDeckStyle(): [DeckStyle, (deck: DeckStyle) => void] {
   return [deck, updateDeck];
 }
 
+export const SUITS: readonly Suits[] = ["coins", "cups", "swords", "clubs"];
+
+export const CARD_VALUES: readonly CardValue[] = [
+  "ace",   // 1
+  "two",   // 2
+  "three", // 3
+  "four",  // 4
+  "five",  // 5
+  "six",   // 6
+  "seven", // 7
+  "jack",  // 8
+  "horse", // 9
+  "king",  // 10
+];
+
+export function getCardRank(value: CardValue): number {
+  return CARD_VALUES.indexOf(value) + 1;
+}
+
 const SUIT_NAME_MAP: Record<string, Suits> = {
   denari: "coins",
   coppe: "cups",
   bastoni: "clubs",
   spade: "swords",
-};
-
-const NUM_TO_CARD_VALUE: Record<number, CardValue> = {
-  7: "seven",
-  6: "six",
-  1: "ace",
-  5: "five",
-  4: "four",
-  3: "three",
-  2: "two",
-  8: "jack",
-  9: "horse",
-  10: "king",
 };
 
 // Dynamically glob all card images across all deck directories in src/assets/decks/
@@ -118,7 +124,7 @@ function initDeckImages(): Record<
 
     const [, deckName, suitName, numStr] = match;
     const suit = SUIT_NAME_MAP[suitName];
-    const cardVal = NUM_TO_CARD_VALUE[parseInt(numStr, 10)];
+    const cardVal = CARD_VALUES[parseInt(numStr, 10) - 1];
 
     if (suit && cardVal && deckName in images) {
       images[deckName as DeckStyle][suit][cardVal] = imageSrc;
