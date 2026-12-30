@@ -114,6 +114,7 @@ export interface HistoryValidationResult {
 }
 
 export type ScopaRole = "human" | "cpu";
+export type CpuDifficulty = "casual" | "smart";
 
 export interface ScopaCard {
   id: string;
