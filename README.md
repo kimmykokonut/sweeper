@@ -25,6 +25,8 @@ _In Browser, choose `Add to Home Screen` for the best mobile experience._
 
 🌞 Save your mental energy for that Settebello swipe.
 
+🤖 Play 1v1 Standard Italian Scopa against a built-in computer opponent—100% offline.
+
 ## Jump around
 
 - [Introduction](#introduction)
@@ -54,6 +56,13 @@ Once that foundation was humming, I decided to use the project as an opportunity
 
 Here is what Sweeper brings to your game table:
 
+### 🤖 Play Scopa vs. Computer (1v1 Standard Italian Rules)
+
+- **Pure Rules Engine**: Decoupled TypeScript game engine enforcing official Scopa rules—Fisher-Yates shuffling with the 3-King misdeal guard, mandatory single-card match priority, backtracking subset-sum capture solver, and final-trick non-Scopa handling—reusing the existing Primiera and Scorecard calculators with zero duplicated scoring logic (**128 Vitest unit tests**).
+- **Fair-Play Heuristic CPU**: **Casual** and **Smart** difficulty tiers that evaluate moves strictly from visible board state without peeking at your hand or remaining stock.
+- **Zero-Asset Web Audio API SFX**: Procedural sound engine synthesizing card flicks, table taps, brass trumpet Scopa fanfares, Settebello chimes, and match victory chords live via oscillators, noise buffers, and biquad filters—0 KB of audio files, with persistent mute control.
+- **Mobile-First Table UX & Onboarding**: Zero-scroll `100dvh` card table supporting all 7 regional decks, pure-CSS card animations (`prefers-reduced-motion` aware), Italian tricolor confetti & spinning gold Denari coin celebrations, a live 3-step interactive controls walkthrough, and a shared 2-tab Rules & Scoring reference modal.
+
 ### 🏆 Full Scopa Scorecard (2–4 Players)
 
 - Set up matches for 2, 3, or 4 players (individuals or 2-teams-of-2) with custom names and target scores (11 pts or custom), plus auto-memory for recent player names.
@@ -74,10 +83,10 @@ Here is what Sweeper brings to your game table:
 - **Deck Uniqueness Locks**: Claimed cards automatically lock for other players with a `🔒 Taken by Player` badge.
 - **Direct Hand Transfer**: One-tap transfer from standalone calculator directly into a fresh Round 1 scorecard with the winner pre-selected.
 
-### 📊 Game History & Head-to-Head Rivalry Records
+### 📊 Game History, Head-to-Head & Vs. CPU Records
 
 - Archived game history saved directly in browser `localStorage`—no accounts or database servers needed.
-- **Head-to-Head Rivalry View**: Tracks series records, win rates, total sweeps, and category dominance (Carte, Denari, Settebello, Primiera) between opponents.
+- **Head-to-Head, Game Log & Vs. CPU Tabs**: Tracks series records, win rates, total sweeps, and category dominance (Carte, Denari, Settebello, Primiera) across manual and computer matches (auto-hiding the `Vs. CPU` tab until you finish your first CPU match).
 - Complete round-by-round reviews with individual game deletion and clear-all controls.
 
 ### 💾 Backup, Export & Restore (Zero-Cloud Match Transfer)
@@ -233,11 +242,12 @@ npm run preview
 - [x] **Phase 7**: Comprehensive WCAG accessibility audit (AAA/AA), 74 automated unit tests & CI pipeline
 - [x] **Phase 8**: Match history backup, JSON export & cross-device restore with duplicate detection
 - [x] **Phase 9**: Paused match manager, centralized toast Context architecture & Tailwind design token audit
+- [x] **Phase 10**: Playable 1v1 Scopa vs. Computer mode (pure rules engine, fair-play heuristic CPU, zero-asset Web Audio SFX, interactive onboarding, shared rules modal & 128 unit tests)
 
 ### Stretch
 
 - [x] Regional Italian deck art selection (Napoletane, Piacentine, Siciliane, Bergamasche, Sarde, Romagnole, Bresciane)
-- [ ] Custom sound effects or haptic feedback for sweeps (Scope!) Animation?
+- [x] Custom sound effects & celebratory animations (zero-asset Web Audio API SFX, Italian tricolor confetti & spinning gold Denari coins)
 - [ ] Multi-device live game sync
 
 ## Contact and Support
