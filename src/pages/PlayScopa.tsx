@@ -54,6 +54,7 @@ const CPU_DISCARD_PREVIEW_MS = 650;
 const CPU_CAPTURE_PREVIEW_MS = 1500;
 const HUMAN_CAPTURE_PREVIEW_MS = 450;
 const MID_ROUND_REDEAL_DELAY_MS = 550;
+const NARRATION_HOLD_MS = 2400;
 const ROUND_END_DELAY_MS = 1400;
 const SCOPA_BANNER_MS = 1500;
 
@@ -93,6 +94,8 @@ export default function PlayScopa() {
   } | null>(null);
   const [redealDelayMs, setRedealDelayMs] = useState<number | null>(null);
   const isMidRoundDealing = redealDelayMs !== null;
+  const [playSeq, setPlaySeq] = useState<number>(0);
+  const [expiredPlaySeq, setExpiredPlaySeq] = useState<number | null>(null);
   const [tutorialStage, setTutorialStage] = useState<"select" | "hud" | null>(
     () => (loadPlayTutorialSeen() ? null : "select"),
   );
@@ -126,10 +129,33 @@ export default function PlayScopa() {
     if (redealDelayMs === null) return;
     const timer = window.setTimeout(() => {
       setRedealDelayMs(null);
+      setExpiredPlaySeq(playSeq);
       playCardDeal(isMuted, 3);
     }, redealDelayMs);
     return () => window.clearTimeout(timer);
-  }, [redealDelayMs, isMuted]);
+  }, [redealDelayMs, playSeq, isMuted]);
+
+  // Expire CPU's last-play narration after a comfortable reading beat on your turn
+  useEffect(() => {
+    if (
+      !match ||
+      match.isFinished ||
+      match.currentRound.isRoundOver ||
+      match.currentRound.currentTurn !== "human" ||
+      !match.currentRound.lastPlay ||
+      pendingMove ||
+      isMidRoundDealing ||
+      expiredPlaySeq === playSeq
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setExpiredPlaySeq(playSeq);
+    }, NARRATION_HOLD_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [match, pendingMove, isMidRoundDealing, playSeq, expiredPlaySeq]);
 
   // Escape key closes capture picker, deselects active hand card, or dismisses final tutorial tip
   useEffect(() => {
@@ -199,6 +225,7 @@ export default function PlayScopa() {
     (currentMatch: ActiveCpuMatch, move: ScopaMove) => {
       const prevStockCount = currentMatch.currentRound.stock.length;
       const nextRound = applyMove(currentMatch.currentRound, move);
+      setPlaySeq((n) => n + 1);
 
       const claimedSettebello =
         (move.captured.length > 0 &&
@@ -535,6 +562,8 @@ export default function PlayScopa() {
       ? { id: round.lastPlay.card.id, player: round.lastPlay.player }
       : null;
 
+  const isNarrationFresh = expiredPlaySeq !== playSeq;
+
   const isSettebelloNarration = (() => {
     if (pendingMove) {
       return (
@@ -551,6 +580,7 @@ export default function PlayScopa() {
     ) {
       return true;
     }
+    if (!isNarrationFresh) return false;
     return (
       round.lastPlay.captured.length > 0 &&
       (isSettebelloCard(round.lastPlay.card) ||
@@ -592,8 +622,8 @@ export default function PlayScopa() {
       return `Last ${count} ${count === 1 ? "card" : "cards"} swept by ${sweeper}`;
     }
 
-    // Otherwise narrate the most recent play (yours OR CPU's)
-    if (round.lastPlay) {
+    // Show the most recent play until a mid-round re-deal or reading timeout clears it
+    if (round.lastPlay && isNarrationFresh) {
       const actor = round.lastPlay.player === "human" ? "You" : "CPU";
       const playedLabel = formatCardLabel(
         round.lastPlay.card.suit,
@@ -606,6 +636,10 @@ export default function PlayScopa() {
         return `${actor}: ${playedLabel} captures ${capLabels}`;
       }
       return `${actor} played ${playedLabel}`;
+    }
+
+    if (isHumanTurn) {
+      return "Your turn";
     }
 
     return "";

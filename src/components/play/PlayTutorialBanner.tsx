@@ -33,7 +33,7 @@ export default function PlayTutorialBanner({
       <div className="relative flex items-center justify-between gap-2.5">
         <div className="min-w-0 flex-1 space-y-0.5">
           <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-950/15 text-emerald-950 text-[10px] font-extrabold uppercase tracking-wide tabular-nums">
-            Hint {step}/3
+            Tip {step}/3
           </span>
           <p className="text-xs sm:text-sm font-bold text-emerald-950 leading-snug">
             {message}
