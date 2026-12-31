@@ -46,12 +46,13 @@ import PlayingCard from "../components/play/PlayingCard";
 import CaptureChoiceModal from "../components/play/CaptureChoiceModal";
 import RoundSummaryModal from "../components/play/RoundSummaryModal";
 
-const CPU_THINK_DELAY_MS = 600;
-const CPU_CAPTURE_PREVIEW_MS = 800;
-const HUMAN_CAPTURE_PREVIEW_MS = 320;
-const MID_ROUND_REDEAL_DELAY_MS = 450;
-const ROUND_END_DELAY_MS = 1100;
-const SCOPA_BANNER_MS = 1350;
+const CPU_THINK_DELAY_MS = 700;
+const CPU_DISCARD_PREVIEW_MS = 650;
+const CPU_CAPTURE_PREVIEW_MS = 1500;
+const HUMAN_CAPTURE_PREVIEW_MS = 450;
+const MID_ROUND_REDEAL_DELAY_MS = 550;
+const ROUND_END_DELAY_MS = 1400;
+const SCOPA_BANNER_MS = 1500;
 
 function isSettebelloCard(card: ScopaCard): boolean {
   return card.suit === "coins" && card.value === "seven";
@@ -75,7 +76,7 @@ export default function PlayScopa() {
   const [pendingCaptureOptions, setPendingCaptureOptions] = useState<
     ScopaMove[] | null
   >(null);
-  const [pendingCapture, setPendingCapture] = useState<{
+  const [pendingMove, setPendingMove] = useState<{
     player: ScopaRole;
     move: ScopaMove;
   } | null>(null);
@@ -261,13 +262,13 @@ export default function PlayScopa() {
     [persistMatch, isMuted],
   );
 
-  // Step 1 of CPU turn: choose move after a natural thinking pause
+  // Step 1 of CPU turn: choose move after a natural thinking pause and reveal CPU card
   useEffect(() => {
     if (
       !match ||
       match.isFinished ||
       match.currentRound.isRoundOver ||
-      pendingCapture ||
+      pendingMove ||
       scopaBanner ||
       isMidRoundDealing
     ) {
@@ -277,41 +278,39 @@ export default function PlayScopa() {
 
     const timer = window.setTimeout(() => {
       const cpuMove = chooseCpuMove(match.currentRound, match.cpuDifficulty);
-      if (cpuMove.captured.length > 0) {
-        playCardPlace(isMuted);
-        setPendingCapture({ player: "cpu", move: cpuMove });
-      } else {
-        resolveMove(match, cpuMove);
-      }
+      playCardSelect(isMuted);
+      setPendingMove({ player: "cpu", move: cpuMove });
     }, CPU_THINK_DELAY_MS);
 
     return () => window.clearTimeout(timer);
-  }, [match, pendingCapture, scopaBanner, isMidRoundDealing, resolveMove, isMuted]);
+  }, [match, pendingMove, scopaBanner, isMidRoundDealing, isMuted]);
 
-  // Step 2 for any capture (human or CPU): show paired card flash, then resolve
+  // Step 2 for previewed moves (human captures & all CPU plays): hold long enough to read, then resolve
   useEffect(() => {
-    if (!match || !pendingCapture) return;
+    if (!match || !pendingMove) return;
 
     const delay =
-      pendingCapture.player === "cpu"
-        ? CPU_CAPTURE_PREVIEW_MS
+      pendingMove.player === "cpu"
+        ? pendingMove.move.captured.length > 0
+          ? CPU_CAPTURE_PREVIEW_MS
+          : CPU_DISCARD_PREVIEW_MS
         : HUMAN_CAPTURE_PREVIEW_MS;
 
     const timer = window.setTimeout(() => {
-      const moveToApply = pendingCapture.move;
-      setPendingCapture(null);
+      const moveToApply = pendingMove.move;
+      setPendingMove(null);
       resolveMove(match, moveToApply);
     }, delay);
 
     return () => window.clearTimeout(timer);
-  }, [match, pendingCapture, resolveMove]);
+  }, [match, pendingMove, resolveMove]);
 
   const commitHumanMove = (move: ScopaMove) => {
     if (!match) return;
     setSelectedCardId(null);
     if (move.captured.length > 0) {
       playCardPlace(isMuted);
-      setPendingCapture({ player: "human", move });
+      setPendingMove({ player: "human", move });
     } else {
       resolveMove(match, move);
     }
@@ -340,7 +339,7 @@ export default function PlayScopa() {
 
     setSelectedCardId(null);
     setPendingCaptureOptions(null);
-    setPendingCapture(null);
+    setPendingMove(null);
     setRedealDelayMs(null);
     setIsRoundSummaryVisible(false);
     playCardDeal(isMuted, 4);
@@ -349,7 +348,7 @@ export default function PlayScopa() {
 
   const handleResumeMatch = () => {
     if (savedMatch && !savedMatch.isFinished) {
-      setPendingCapture(null);
+      setPendingMove(null);
       setRedealDelayMs(null);
       setIsRoundSummaryVisible(savedMatch.currentRound.isRoundOver);
       setMatch(savedMatch);
@@ -360,7 +359,7 @@ export default function PlayScopa() {
     clearActiveCpuMatch();
     setSavedMatch(null);
     setMatch(null);
-    setPendingCapture(null);
+    setPendingMove(null);
     setRedealDelayMs(null);
     setIsRoundSummaryVisible(false);
     showToast("Unfinished CPU match discarded");
@@ -377,7 +376,7 @@ export default function PlayScopa() {
 
     setSelectedCardId(null);
     setPendingCaptureOptions(null);
-    setPendingCapture(null);
+    setPendingMove(null);
     setRedealDelayMs(null);
     setIsRoundSummaryVisible(false);
     playCardDeal(isMuted, 4);
@@ -400,7 +399,7 @@ export default function PlayScopa() {
   const handlePauseAndBack = () => {
     setSelectedCardId(null);
     setPendingCaptureOptions(null);
-    setPendingCapture(null);
+    setPendingMove(null);
     setRedealDelayMs(null);
     setMatch(null);
   };
@@ -430,9 +429,11 @@ export default function PlayScopa() {
   }, [selectedLegalMoves]);
 
   const capturingTableIds = useMemo(() => {
-    if (!pendingCapture) return new Set<string>();
-    return new Set(pendingCapture.move.captured.map((c) => c.id));
-  }, [pendingCapture]);
+    if (!pendingMove || pendingMove.move.captured.length === 0) {
+      return new Set<string>();
+    }
+    return new Set(pendingMove.move.captured.map((c) => c.id));
+  }, [pendingMove]);
 
   // Show setup screen when no match is actively open
   if (!match) {
@@ -453,8 +454,14 @@ export default function PlayScopa() {
     round.currentTurn === "human" &&
     !round.isRoundOver &&
     !match.isFinished &&
-    !pendingCapture &&
+    !pendingMove &&
     !isMidRoundDealing;
+
+  const isDiscardSelected =
+    isHumanTurn &&
+    Boolean(selectedCard) &&
+    selectedLegalMoves.length === 1 &&
+    selectedLegalMoves[0].captured.length === 0;
 
   const latestCompletedRound = match.rounds[match.rounds.length - 1];
   const humanScore = latestCompletedRound?.cumulativeTotals[human.id] ?? 0;
@@ -463,23 +470,13 @@ export default function PlayScopa() {
   const handleHandCardTap = (card: ScopaCard) => {
     if (!isHumanTurn) return;
 
-    const legalMoves = getLegalMovesForCard(card, round.table);
-
-    // If tapping a card with 2+ capture choices, select it and open picker
-    if (legalMoves.length > 1) {
-      playCardSelect(isMuted);
-      setSelectedCardId(card.id);
-      setPendingCaptureOptions(legalMoves);
-      return;
-    }
-
-    // Second tap on the already-selected card confirms the single legal move
+    // Tapping the already-selected card deselects it
     if (selectedCardId === card.id) {
-      commitHumanMove(legalMoves[0]);
+      setSelectedCardId(null);
       return;
     }
 
-    // First tap selects and previews legal targets
+    // First tap selects the card and previews legal table targets (or table discard zone)
     playCardSelect(isMuted);
     setSelectedCardId(card.id);
   };
@@ -498,16 +495,29 @@ export default function PlayScopa() {
     }
   };
 
+  const handleTabletopClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isHumanTurn || !selectedCard) return;
+    if (isDiscardSelected) {
+      commitHumanMove(selectedLegalMoves[0]);
+      return;
+    }
+    // Tapping empty felt outside highlighted capture targets deselects
+    if (e.target === e.currentTarget) {
+      setSelectedCardId(null);
+    }
+  };
+
   const newlyLandedInfo =
     round.lastPlay && round.lastPlay.captured.length === 0
       ? { id: round.lastPlay.card.id, player: round.lastPlay.player }
       : null;
 
   const isSettebelloNarration = (() => {
-    if (pendingCapture) {
+    if (pendingMove) {
       return (
-        isSettebelloCard(pendingCapture.move.card) ||
-        pendingCapture.move.captured.some(isSettebelloCard)
+        pendingMove.move.captured.length > 0 &&
+        (isSettebelloCard(pendingMove.move.card) ||
+          pendingMove.move.captured.some(isSettebelloCard))
       );
     }
     if (selectedCard) return false;
@@ -526,17 +536,20 @@ export default function PlayScopa() {
   })();
 
   const narrationText = (() => {
-    // Visual capture preview beat (either your capture or CPU's)
-    if (pendingCapture) {
-      const actor = pendingCapture.player === "human" ? "You" : "CPU";
+    // Visual move preview beat (your captures and all CPU plays)
+    if (pendingMove) {
+      const actor = pendingMove.player === "human" ? "You" : "CPU";
       const playedLabel = formatCardLabel(
-        pendingCapture.move.card.suit,
-        pendingCapture.move.card.value,
+        pendingMove.move.card.suit,
+        pendingMove.move.card.value,
       );
-      const capLabels = pendingCapture.move.captured
-        .map((c) => formatCardLabel(c.suit, c.value))
-        .join(" + ");
-      return `${actor}: ${playedLabel} captures ${capLabels}`;
+      if (pendingMove.move.captured.length > 0) {
+        const capLabels = pendingMove.move.captured
+          .map((c) => formatCardLabel(c.suit, c.value))
+          .join(" + ");
+        return `${actor}: ${playedLabel} captures ${capLabels}`;
+      }
+      return `${actor} plays ${playedLabel}`;
     }
 
     // Highlighting a card previews it cleanly as you prepare to play
@@ -588,10 +601,11 @@ export default function PlayScopa() {
     : round.stock.length;
 
   // Always 4 cards across (5 across only if 9+ cards pile up), responsive to width & height
+  const effectiveTableCount = round.table.length + (isDiscardSelected ? 1 : 0);
   const tableCardSizeClass =
-    round.table.length <= 4
+    effectiveTableCount <= 4
       ? "basis-[calc(25%-0.45rem)] max-w-[23svh]"
-      : round.table.length <= 8
+      : effectiveTableCount <= 8
         ? "basis-[calc(25%-0.45rem)] max-w-[14.5svh]"
         : "basis-[calc(20%-0.45rem)] max-w-[12.5svh]";
 
@@ -750,7 +764,7 @@ export default function PlayScopa() {
         </div>
 
         {/* CPU Hand Row (CPU label kept next to their hand, fixed height) */}
-        <div className="flex items-center justify-center gap-2.5">
+        <div className="relative z-20 flex items-center justify-center gap-2.5">
           <div className="flex items-center gap-1.5 text-xs">
             <span
               className={`size-2 rounded-full transition-colors ${
@@ -776,16 +790,20 @@ export default function PlayScopa() {
               const card = visibleCpuHand[slotIndex];
               const isRevealingCpuCard =
                 Boolean(card) &&
-                pendingCapture?.player === "cpu" &&
-                pendingCapture.move.card.id === card?.id;
+                pendingMove?.player === "cpu" &&
+                pendingMove.move.card.id === card?.id;
               return (
                 <div
                   key={card ? card.id : `cpu-empty-${slotIndex}`}
-                  className={`w-[7.5svh] min-w-[2.75rem] max-w-[4.25rem] ${
-                    card ? "animate-card-deal" : ""
+                  className={`relative w-[7.5svh] min-w-[2.75rem] max-w-[4.25rem] ${
+                    isRevealingCpuCard
+                      ? "z-30 animate-cpu-card-play"
+                      : card
+                        ? "animate-card-deal"
+                        : ""
                   }`}
                   style={
-                    card
+                    card && !isRevealingCpuCard
                       ? { animationDelay: `${slotIndex * 60}ms` }
                       : undefined
                   }
@@ -795,10 +813,10 @@ export default function PlayScopa() {
                       card={isRevealingCpuCard ? card : undefined}
                       deckStyle={deckStyle}
                       faceDown={!isRevealingCpuCard}
-                      highlighted={isRevealingCpuCard}
+                      showRankBadge={isRevealingCpuCard}
                       className={
                         isRevealingCpuCard
-                          ? "translate-y-2 scale-115"
+                          ? "ring-2 ring-yellow-300 shadow-2xl shadow-yellow-300/45"
                           : isCpuTurn
                             ? "ring-yellow-400/70 shadow-yellow-400/15"
                             : ""
@@ -819,21 +837,19 @@ export default function PlayScopa() {
 
       {/* 2. Center Tabletop (Always 4 Cards Across, Responsive Width) */}
       <div
-        className="w-full max-w-2xl mx-auto flex-1 min-h-0 flex items-center justify-center py-2"
-        onClick={(e) => {
-          if (e.target === e.currentTarget && selectedCardId) {
-            setSelectedCardId(null);
-          }
-        }}
+        className={`w-full max-w-2xl mx-auto flex-1 min-h-0 flex items-center justify-center py-2 ${
+          isDiscardSelected ? "cursor-pointer" : ""
+        }`}
+        onClick={handleTabletopClick}
       >
-        {round.table.length > 0 && (
+        {(round.table.length > 0 || isDiscardSelected) && (
           <div className="w-full flex flex-wrap items-center justify-center gap-2 sm:gap-3">
             {round.table.map((card, index) => {
               const isActivelyCapturing = capturingTableIds.has(card.id);
               const isHumanTarget = highlightedTableCardIds.has(card.id);
               const isHighlighted = isActivelyCapturing || isHumanTarget;
               const isDimmed =
-                (Boolean(pendingCapture) && !isActivelyCapturing) ||
+                (capturingTableIds.size > 0 && !isActivelyCapturing) ||
                 (Boolean(selectedCard) &&
                   highlightedTableCardIds.size > 0 &&
                   !isHumanTarget);
@@ -870,6 +886,28 @@ export default function PlayScopa() {
                 </div>
               );
             })}
+
+            {/* Card-sized dashed target slot for placing a discard onto the table */}
+            {isDiscardSelected && selectedCard && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  commitHumanMove(selectedLegalMoves[0]);
+                }}
+                aria-label={`Place ${formatCardLabel(selectedCard.suit, selectedCard.value)} on table`}
+                className={`${tableCardSizeClass} animate-fade-in block p-0 bg-transparent border-0 rounded-lg cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400`}
+              >
+                <div className="w-full aspect-[250/413] rounded-lg border-2 border-dashed border-yellow-400/80 bg-yellow-400/10 group-hover:bg-yellow-400/15 group-active:scale-96 shadow-lg shadow-yellow-400/10 flex items-center justify-center transition-all duration-150">
+                  <span
+                    aria-hidden="true"
+                    className="text-2xl sm:text-3xl font-light text-yellow-300/85 group-hover:text-yellow-200 transition-colors"
+                  >
+                    +
+                  </span>
+                </div>
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -877,21 +915,21 @@ export default function PlayScopa() {
       {/* 3. Bottom Player Area (Narration Pill + Fixed-Height 3-Slot Hand, Dimmed When Waiting) */}
       <div className="w-full max-w-2xl mx-auto shrink-0 flex flex-col items-center gap-2 pb-0.5">
         {/* Quiet Narration Pill (fixed height so layout never shifts when empty) */}
-        <div className="w-full max-w-md min-h-[1.85rem] flex items-center justify-center">
+        <div className="w-full max-w-lg min-h-[2.25rem] flex items-center justify-center">
           {narrationText && (
             <div
               aria-live="polite"
-              className={`max-w-full inline-flex items-center gap-1.5 text-center text-xs sm:text-sm font-semibold rounded-full px-3.5 py-1 transition-colors ${
+              className={`max-w-full inline-flex items-center gap-2 text-center text-sm sm:text-base font-semibold rounded-full px-4 py-1.5 transition-colors ${
                 isSettebelloNarration
                   ? "bg-yellow-400/25 text-yellow-200 ring-1 ring-yellow-400/70 shadow-xs shadow-yellow-400/20"
-                  : selectedCard || pendingCapture?.player === "human"
+                  : selectedCard || pendingMove?.player === "human"
                     ? "bg-yellow-400/20 text-yellow-200 ring-1 ring-yellow-400/50"
                     : "bg-emerald-950/50 text-emerald-100/95"
               }`}
             >
               <span className="truncate">{narrationText}</span>
               {isSettebelloNarration && (
-                <span className="shrink-0 text-[10px] sm:text-xs font-extrabold uppercase tracking-wide px-1.5 py-0.25 rounded-full bg-yellow-400 text-emerald-950">
+                <span className="shrink-0 text-[11px] sm:text-xs font-extrabold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-yellow-400 text-emerald-950">
                   ★ Settebello
                 </span>
               )}
@@ -902,7 +940,7 @@ export default function PlayScopa() {
         {/* Your Hand (bright + subtle golden glow on your turn; clearly dimmed while waiting) */}
         <div
           className={`relative w-full max-w-md sm:max-w-lg flex items-end justify-center gap-3 sm:gap-4 pt-2 pb-1 px-2 rounded-3xl transition-all duration-200 ${
-            isHumanTurn || pendingCapture?.player === "human"
+            isHumanTurn || pendingMove?.player === "human"
               ? "opacity-100 bg-yellow-400/[0.06]"
               : "opacity-45 brightness-75 saturate-75 scale-[0.98]"
           }`}
@@ -923,27 +961,36 @@ export default function PlayScopa() {
 
             const isSelected = selectedCardId === card.id;
             const isHumanCapturingCard =
-              pendingCapture?.player === "human" &&
-              pendingCapture.move.card.id === card.id;
+              pendingMove?.player === "human" &&
+              pendingMove.move.card.id === card.id;
             const isDimmedByHumanCapture =
-              pendingCapture?.player === "human" && !isHumanCapturingCard;
+              pendingMove?.player === "human" && !isHumanCapturingCard;
 
             return (
               <div
                 key={card.id}
-                className="basis-[calc(33.333%-0.5rem)] max-w-[18.5svh] animate-card-deal"
-                style={{ animationDelay: `${slotIndex * 65}ms` }}
+                className={`relative basis-[calc(33.333%-0.5rem)] max-w-[18.5svh] ${
+                  isHumanCapturingCard
+                    ? "z-20 animate-human-card-play"
+                    : "animate-card-deal"
+                }`}
+                style={
+                  !isHumanCapturingCard
+                    ? { animationDelay: `${slotIndex * 65}ms` }
+                    : undefined
+                }
               >
                 <PlayingCard
                   card={card}
                   deckStyle={deckStyle}
                   selected={isSelected}
-                  highlighted={isHumanCapturingCard}
                   dimmed={isDimmedByHumanCapture}
                   disabled={!isHumanTurn}
-                  showRankBadge={isSelected}
+                  showRankBadge={isSelected || isHumanCapturingCard}
                   className={
-                    isHumanCapturingCard ? "-translate-y-7 scale-[1.08]" : ""
+                    isHumanCapturingCard
+                      ? "ring-2 ring-yellow-300 shadow-2xl shadow-yellow-300/45"
+                      : ""
                   }
                   onClick={() => handleHandCardTap(card)}
                 />

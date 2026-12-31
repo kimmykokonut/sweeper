@@ -100,7 +100,7 @@ a,
 }
 
 .animate-scopa-pop {
-  animation: scopaPop 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: scopaPop 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Card deal entrance animation */
@@ -116,14 +116,14 @@ a,
 }
 
 .animate-card-deal {
-  animation: cardDealIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: cardDealIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Card landing onto tabletop animation (from player hand below) */
 @keyframes cardLand {
   from {
     opacity: 0;
-    transform: translateY(0.85rem) scale(1.1);
+    transform: translateY(1.4rem) scale(1.1);
   }
   to {
     opacity: 1;
@@ -132,14 +132,14 @@ a,
 }
 
 .animate-card-land {
-  animation: cardLand 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: cardLand 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Card landing onto tabletop animation (from CPU hand above) */
 @keyframes cardLandFromTop {
   from {
     opacity: 0;
-    transform: translateY(-0.85rem) scale(1.1);
+    transform: translateY(-1.8rem) scale(1.12);
   }
   to {
     opacity: 1;
@@ -148,24 +148,52 @@ a,
 }
 
 .animate-card-land-cpu {
-  animation: cardLandFromTop 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: cardLandFromTop 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Brief capture highlight pulse before cards clear the table */
+/* Capture highlight pulse before cards clear the table */
 @keyframes cardCapturePulse {
   0% {
     transform: scale(1);
   }
-  45% {
-    transform: scale(1.1) translateY(-0.25rem);
+  35% {
+    transform: scale(1.12) translateY(-0.3rem);
   }
   100% {
-    transform: scale(1.06) translateY(-0.2rem);
+    transform: scale(1.07) translateY(-0.2rem);
   }
 }
 
 .animate-card-capture {
-  animation: cardCapturePulse 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: cardCapturePulse 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* CPU card smoothly moves halfway down toward the table when revealed */
+@keyframes cpuCardPlay {
+  from {
+    transform: translateY(0) scale(1);
+  }
+  to {
+    transform: translateY(min(3.5rem, 7svh)) scale(1.36);
+  }
+}
+
+.animate-cpu-card-play {
+  animation: cpuCardPlay 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Player card smoothly lifts toward the table on capture */
+@keyframes humanCardPlay {
+  from {
+    transform: translateY(-0.75rem) scale(1.05);
+  }
+  to {
+    transform: translateY(max(-2.75rem, -5.5svh)) scale(1.1);
+  }
+}
+
+.animate-human-card-play {
+  animation: humanCardPlay 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Lightweight pure-CSS win confetti */
@@ -233,6 +261,8 @@ a,
   .animate-card-land,
   .animate-card-land-cpu,
   .animate-card-capture,
+  .animate-cpu-card-play,
+  .animate-human-card-play,
   .animate-scopa-pop,
   .animate-confetti,
   .animate-coin-fall,
