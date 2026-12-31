@@ -48,6 +48,7 @@ import PlayingCard from "../components/play/PlayingCard";
 import PlayTutorialBanner from "../components/play/PlayTutorialBanner";
 import CaptureChoiceModal from "../components/play/CaptureChoiceModal";
 import RoundSummaryModal from "../components/play/RoundSummaryModal";
+import ScopaRulesModal from "../components/ScopaRulesModal";
 
 const CPU_THINK_DELAY_MS = 700;
 const CPU_DISCARD_PREVIEW_MS = 650;
@@ -96,6 +97,7 @@ export default function PlayScopa() {
   const isMidRoundDealing = redealDelayMs !== null;
   const [playSeq, setPlaySeq] = useState<number>(0);
   const [expiredPlaySeq, setExpiredPlaySeq] = useState<number | null>(null);
+  const [showRules, setShowRules] = useState<boolean>(false);
   const [tutorialStage, setTutorialStage] = useState<"select" | "hud" | null>(
     () => (loadPlayTutorialSeen() ? null : "select"),
   );
@@ -103,6 +105,13 @@ export default function PlayScopa() {
   const dismissTutorial = useCallback(() => {
     setTutorialStage(null);
     savePlayTutorialSeen(true);
+  }, []);
+
+  const handleReplayTips = useCallback(() => {
+    setShowRules(false);
+    setSelectedCardId(null);
+    savePlayTutorialSeen(false);
+    setTutorialStage("select");
   }, []);
 
   const handleToggleMute = () => {
@@ -159,7 +168,10 @@ export default function PlayScopa() {
 
   // Escape key closes capture picker, deselects active hand card, or dismisses final tutorial tip
   useEffect(() => {
-    if (!pendingCaptureOptions && !selectedCardId && tutorialStage !== "hud") {
+    if (
+      showRules ||
+      (!pendingCaptureOptions && !selectedCardId && tutorialStage !== "hud")
+    ) {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -175,7 +187,7 @@ export default function PlayScopa() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [pendingCaptureOptions, selectedCardId, tutorialStage, dismissTutorial]);
+  }, [showRules, pendingCaptureOptions, selectedCardId, tutorialStage, dismissTutorial]);
 
   // Brief visual beat at the end of a round before revealing RoundSummaryModal
   useEffect(() => {
@@ -312,7 +324,8 @@ export default function PlayScopa() {
       match.currentRound.isRoundOver ||
       pendingMove ||
       scopaBanner ||
-      isMidRoundDealing
+      isMidRoundDealing ||
+      showRules
     ) {
       return;
     }
@@ -325,7 +338,7 @@ export default function PlayScopa() {
     }, CPU_THINK_DELAY_MS);
 
     return () => window.clearTimeout(timer);
-  }, [match, pendingMove, scopaBanner, isMidRoundDealing, isMuted]);
+  }, [match, pendingMove, scopaBanner, isMidRoundDealing, showRules, isMuted]);
 
   // Step 2 for previewed moves (human captures & all CPU plays): hold long enough to read, then resolve
   useEffect(() => {
@@ -446,6 +459,7 @@ export default function PlayScopa() {
     setPendingCaptureOptions(null);
     setPendingMove(null);
     setRedealDelayMs(null);
+    setShowRules(false);
     setMatch(null);
   };
 
@@ -689,7 +703,7 @@ export default function PlayScopa() {
       {/* 1. Top Bar: Exit | Clean Scoreboard | Mini Deck with "X left" */}
       <div className="relative w-full max-w-2xl mx-auto shrink-0 space-y-2">
         <div className="relative flex items-center justify-between gap-2">
-          <div className="flex items-center gap-0.5 shrink-0">
+          <div className="flex items-center gap-0 sm:gap-0.5 shrink-0">
             <button
               type="button"
               onClick={handlePauseAndBack}
@@ -705,7 +719,7 @@ export default function PlayScopa() {
               aria-label={isMuted ? "Unmute card sounds" : "Mute card sounds"}
               aria-pressed={isMuted}
               title={isMuted ? "Sound Off" : "Sound On"}
-              className="min-h-[40px] min-w-[36px] flex items-center justify-center rounded-xl text-emerald-200/80 hover:text-yellow-300 hover:bg-emerald-950/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400"
+              className="min-h-[40px] min-w-[32px] sm:min-w-[36px] flex items-center justify-center rounded-xl text-emerald-200/80 hover:text-yellow-300 hover:bg-emerald-950/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400"
             >
               {isMuted ? (
                 <svg
@@ -738,6 +752,20 @@ export default function PlayScopa() {
                   <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
                 </svg>
               )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowRules(true)}
+              aria-label="View Scopa rules and scoring"
+              title="Scopa Rules"
+              className="min-h-[40px] min-w-[32px] sm:min-w-[36px] flex items-center justify-center rounded-xl text-emerald-200/80 hover:text-yellow-300 hover:bg-emerald-950/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400"
+            >
+              <span
+                aria-hidden="true"
+                className="size-4.5 sm:size-5 rounded-full border-[1.75px] border-current flex items-center justify-center text-[11px] font-extrabold leading-none"
+              >
+                ?
+              </span>
             </button>
           </div>
 
@@ -1187,6 +1215,16 @@ export default function PlayScopa() {
             setMatch(null);
             navigate("/");
           }}
+        />
+      )}
+
+      {/* Shared Scopa Rules & Scoring Reference Modal */}
+      {showRules && (
+        <ScopaRulesModal
+          targetScore={match.settings.targetScore}
+          initialTab="gameplay"
+          onClose={() => setShowRules(false)}
+          onReplayTips={handleReplayTips}
         />
       )}
     </div>

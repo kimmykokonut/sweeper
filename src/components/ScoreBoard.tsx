@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { GameState, RoundEntry } from "../types";
 import coinIcon from "../assets/denare.png";
 import { getCardImage, useDeckStyle } from "../utils/cardData";
+import ScopaRulesModal from "./ScopaRulesModal";
 
 interface ScoreBoardProps {
   game: GameState;
@@ -18,26 +19,12 @@ export default function ScoreBoard({
   onResetGame,
 }: ScoreBoardProps) {
   const [deckStyle] = useDeckStyle();
-  const setteBelloImg = getCardImage("coins", "seven", deckStyle);
-  const aceCoinsImg = getCardImage("coins", "ace", deckStyle);
   const kingSpadesImg = getCardImage("swords", "king", deckStyle);
 
   const [showRules, setShowRules] = useState(false);
   const [isHistoryCollapsed, setIsHistoryCollapsed] = useState(
     () => game.rounds.length > 0,
   );
-
-  // Close rules modal on Escape key press
-  useEffect(() => {
-    if (!showRules) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setShowRules(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showRules]);
 
   const { players, rounds, settings, isFinished, winnerId } = game;
   const currentTotals: Record<string, number> = {};
@@ -417,119 +404,13 @@ export default function ScoreBoard({
           ))}
       </div>
 
-      {/* Rules Quick Reference Modal */}
+      {/* Shared Rules Quick Reference Modal */}
       {showRules && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="rules-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs cursor-pointer"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setShowRules(false);
-            }
-          }}
-        >
-          <div
-            className="relative flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[90vh] w-full max-w-lg flex-col rounded-2xl bg-emerald-900 border border-emerald-700 p-5 shadow-2xl text-white overflow-y-auto space-y-4 cursor-default"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3
-              id="rules-modal-title"
-              className="font-bold text-lg text-white border-b border-emerald-800 pb-2"
-            >
-              Scopa Scoring Rules
-            </h3>
-
-            <div className="text-xs sm:text-sm text-emerald-100 space-y-3">
-              <p>
-                Each round of Scopa deals all 40 cards. At the end of the round,
-                5 types of points can be scored:
-              </p>
-
-              <div className="space-y-2">
-                <div className="rounded-lg bg-emerald-950/70 p-2.5 border border-emerald-800">
-                  <span className="h-6 font-bold text-yellow-300">
-                    🧹 Scope (Sweeps):{" "}
-                  </span>
-                  1 point each time a player captures all cards currently on the
-                  table during play. (except the final trick)
-                </div>
-
-                <div className="rounded-lg bg-emerald-950/70 p-2.5 border border-emerald-800 flex items-start gap-2">
-                  <img
-                    src={aceCoinsImg}
-                    alt=""
-                    aria-hidden="true"
-                    className="h-8 w-auto rounded border border-yellow-400 shrink-0"
-                  />
-                  <div>
-                    <span className="font-bold text-yellow-300">
-                      Carte (Cards):{" "}
-                    </span>
-                    1 point to the player who captured the most cards (21+ in 2
-                    Player game). If tied, no point awarded.
-                  </div>
-                </div>
-
-                <div className="rounded-lg bg-emerald-950/70 p-2.5 border border-emerald-800 flex items-start gap-2">
-                  <img
-                    src={setteBelloImg}
-                    alt=""
-                    aria-hidden="true"
-                    className="h-8 w-auto rounded border border-yellow-400 shrink-0"
-                  />
-                  <div>
-                    <span className="font-bold text-yellow-300">
-                      Il Settebello:{" "}
-                    </span>
-                    1 point to the player who captured the Seven of Coins (7 di
-                    Denari).
-                  </div>
-                </div>
-
-                <div className="rounded-lg bg-emerald-950/70 p-2.5 border border-emerald-800 flex items-start gap-2">
-                  <img
-                    src={coinIcon}
-                    alt=""
-                    aria-hidden="true"
-                    className="h-7 w-auto rounded border border-yellow-400 shrink-0"
-                  />
-                  <div>
-                    <span className="font-bold text-yellow-300">
-                      Denari (Coins):{" "}
-                    </span>
-                    1 point to the player who captured the most coins (6+ in 2
-                    player game). If tied, no point awarded.
-                  </div>
-                </div>
-
-                <div className="rounded-lg bg-emerald-950/70 p-2.5 border border-emerald-800">
-                  <span className="font-bold text-yellow-300">
-                    🏆 Primiera:{" "}
-                  </span>
-                  1 point to the player with the highest Primiera score (best
-                  card in each suit: 7=21, 6=18, A=16, 5=15, 4=14, 3=13, 2=12,
-                  Face=10). You can use our built-in Primiera calculator!
-                </div>
-              </div>
-
-              <div className="text-xs text-emerald-300 pt-1">
-                <strong>Winning:</strong> The first player or team to reach or
-                exceed {settings.targetScore} points with strictly the highest
-                score wins the game!
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowRules(false)}
-              className="w-full rounded-xl bg-yellow-400 py-3 font-bold text-emerald-950 hover:bg-yellow-300 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none shadow-md transition-colors cursor-pointer min-h-[44px]"
-            >
-              Got it!
-            </button>
-          </div>
-        </div>
+        <ScopaRulesModal
+          targetScore={settings.targetScore}
+          initialTab="scoring"
+          onClose={() => setShowRules(false)}
+        />
       )}
     </div>
   );
