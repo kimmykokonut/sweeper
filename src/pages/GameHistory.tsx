@@ -331,7 +331,7 @@ export default function GameHistory() {
           </div>
           <div className="my-2">
             <span
-              className={`text-3xl sm:text-4xl font-extrabold leading-none ${
+              className={`text-3xl sm:text-4xl font-extrabold leading-none tabular-nums ${
                 isLeader ? "text-yellow-400" : "text-white"
               }`}
             >
@@ -345,7 +345,7 @@ export default function GameHistory() {
             <span className="text-lg sm:text-xl shrink-0" aria-hidden="true">
               🧹
             </span>
-            <span className="text-sm sm:text-base font-bold text-yellow-300 leading-none">
+            <span className="text-sm sm:text-base font-bold text-yellow-300 leading-none tabular-nums">
               {scopeCount}
             </span>
           </div>
@@ -546,6 +546,233 @@ export default function GameHistory() {
     );
   };
 
+  const renderCategoryStatsTable = (game: FinishedGame) => (
+    <div className="rounded-xl bg-emerald-950/80 border border-emerald-800/70 overflow-hidden text-xs">
+      <div
+        className="grid bg-emerald-950/95 border-b border-emerald-800/60 px-3 py-2 font-bold text-xs text-emerald-200"
+        style={{
+          gridTemplateColumns: `1.5fr repeat(${game.players.length}, 1fr)`,
+        }}
+      >
+        <span>Category</span>
+        {game.players.map((p) => (
+          <span key={p.id} className="text-center truncate">
+            {p.name}
+          </span>
+        ))}
+      </div>
+
+      <div className="divide-y divide-emerald-900/60 px-3 py-1 text-xs">
+        {[
+          { label: "Settebello", key: "settebello" as const },
+          { label: "Most Coins", key: "denari" as const },
+          { label: "Most Cards", key: "carte" as const },
+          { label: "Primiera", key: "primiera" as const },
+        ].map(({ label, key }) => {
+          const winsMap = game.players.reduce<Record<string, number>>(
+            (acc, p) => {
+              acc[p.id] =
+                key === "carte"
+                  ? game.rounds.filter((r) => r.carteWinnerId === p.id).length
+                  : key === "denari"
+                    ? game.rounds.filter((r) => r.denariWinnerId === p.id)
+                        .length
+                    : key === "settebello"
+                      ? game.rounds.filter(
+                          (r) => r.settebelloWinnerId === p.id,
+                        ).length
+                      : game.rounds.filter((r) => r.primieraWinnerId === p.id)
+                          .length;
+              return acc;
+            },
+            {},
+          );
+
+          const allWins = Object.values(winsMap);
+          const maxWins = Math.max(...allWins);
+          const isUniqueMax =
+            maxWins > 0 && allWins.filter((w) => w === maxWins).length === 1;
+
+          return (
+            <div
+              key={key}
+              className="grid py-1.5 items-center"
+              style={{
+                gridTemplateColumns: `1.5fr repeat(${game.players.length}, 1fr)`,
+              }}
+            >
+              <span className="text-emerald-200 font-medium">{label}</span>
+              {game.players.map((p) => {
+                const wins = winsMap[p.id] ?? 0;
+                const isHigher = isUniqueMax && wins === maxWins;
+
+                return (
+                  <span
+                    key={p.id}
+                    className={`text-center transition-colors ${
+                      isHigher
+                        ? "text-yellow-300 font-bold text-xs sm:text-sm"
+                        : wins > 0
+                          ? "text-white font-medium text-xs sm:text-sm"
+                          : "text-emerald-400/50 font-normal text-xs sm:text-sm"
+                    }`}
+                  >
+                    {wins}
+                  </span>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const renderCompactCpuMatchRow = (game: FinishedGame) => {
+    const isExpanded = Boolean(expandedGames[game.id]);
+    const isConfirmingDelete = deletingGameId === game.id;
+    const humanPlayer = game.players[0];
+    const cpuPlayer = game.players[1];
+    const humanScore = humanPlayer ? (game.finalScores[humanPlayer.id] ?? 0) : 0;
+    const cpuScore = cpuPlayer ? (game.finalScores[cpuPlayer.id] ?? 0) : 0;
+    const humanScope = humanPlayer ? (game.totalScope[humanPlayer.id] ?? 0) : 0;
+    const cpuScope = cpuPlayer ? (game.totalScope[cpuPlayer.id] ?? 0) : 0;
+    const humanWon = humanPlayer && game.winnerId === humanPlayer.id;
+    const cpuWon = cpuPlayer && game.winnerId === cpuPlayer.id;
+
+    return (
+      <div key={game.id} className="p-3 sm:p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-expanded={isExpanded}
+            onClick={() => toggleExpandGame(game.id)}
+            className="flex-1 min-w-0 flex items-center justify-between gap-2 text-left rounded-xl py-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {humanWon ? (
+                  <span className="text-sm font-bold text-yellow-300 flex items-center gap-1">
+                    <span aria-hidden="true">🏆</span>
+                    <span className="truncate">{humanPlayer.name}</span>
+                  </span>
+                ) : cpuWon ? (
+                  <span className="text-sm font-bold text-emerald-100 flex items-center gap-1">
+                    <span aria-hidden="true">🤖</span>
+                    <span>CPU</span>
+                  </span>
+                ) : (
+                  <span className="text-sm font-bold text-emerald-200">
+                    ⚖️ Tied
+                  </span>
+                )}
+                {game.cpuDifficulty && (
+                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-950/90 border border-emerald-700/70 text-emerald-300 font-semibold capitalize">
+                    {game.cpuDifficulty}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-emerald-300/85 flex items-center gap-1.5 flex-wrap">
+                <span>{formatGameDate(game.completedAt)}</span>
+                <span aria-hidden="true">•</span>
+                <span>
+                  {game.rounds.length}{" "}
+                  {game.rounds.length === 1 ? "rd" : "rds"}
+                </span>
+                {(humanScope > 0 || cpuScope > 0) && (
+                  <>
+                    <span aria-hidden="true">•</span>
+                    <span className="text-yellow-300/95 font-semibold tabular-nums">
+                      🧹 {humanScope}–{cpuScope}
+                    </span>
+                  </>
+                )}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span
+                className={`text-xs sm:text-sm font-extrabold tabular-nums px-2.5 py-1 rounded-lg border ${
+                  humanWon
+                    ? "bg-yellow-400/15 border-yellow-400/70 text-yellow-300"
+                    : "bg-emerald-950/80 border-emerald-700/70 text-white"
+                }`}
+              >
+                {humanScore} – {cpuScore}
+              </span>
+              <span
+                className="text-[11px] text-emerald-400 w-3 text-center"
+                aria-hidden="true"
+              >
+                {isExpanded ? "▲" : "▼"}
+              </span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setDeletingGameId(isConfirmingDelete ? null : game.id)
+            }
+            aria-label={`Delete CPU match from ${formatGameDate(game.completedAt)}`}
+            title={isConfirmingDelete ? "Cancel delete" : "Delete match"}
+            className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 ${
+              isConfirmingDelete
+                ? "bg-red-900/60 text-red-200 hover:bg-red-800"
+                : "text-emerald-400 hover:text-red-400 hover:bg-emerald-950/80"
+            }`}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="size-4"
+              aria-hidden="true"
+            >
+              <path d="M3 6h18" />
+              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+            </svg>
+          </button>
+        </div>
+
+        {isConfirmingDelete && (
+          <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-emerald-950 border border-red-700/80 animate-fade-in">
+            <span className="text-xs font-semibold text-red-200">
+              Delete this match?
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleDelete(game.id)}
+                className="min-h-[36px] px-3.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold cursor-pointer transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                Delete
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeletingGameId(null)}
+                className="min-h-[36px] px-3 py-1 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-emerald-100 text-xs font-bold cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isExpanded && (
+          <div className="pt-0.5 animate-fade-in">
+            {renderCategoryStatsTable(game)}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderGameCard = (game: FinishedGame) => {
     const isExpanded = Boolean(expandedGames[game.id]);
     const isConfirmingDelete = deletingGameId === game.id;
@@ -732,92 +959,7 @@ export default function GameHistory() {
 
           {isExpanded && (
             <div className="mt-2 animate-fade-in">
-              <div className="rounded-xl bg-emerald-950/80 border border-emerald-800/70 overflow-hidden text-xs">
-                <div
-                  className="grid bg-emerald-950/95 border-b border-emerald-800/60 px-3 py-2 font-bold text-xs text-emerald-200"
-                  style={{
-                    gridTemplateColumns: `1.5fr repeat(${game.players.length}, 1fr)`,
-                  }}
-                >
-                  <span>Category</span>
-                  {game.players.map((p) => (
-                    <span key={p.id} className="text-center truncate">
-                      {p.name}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="divide-y divide-emerald-900/60 px-3 py-1 text-xs">
-                  {[
-                    { label: "Settebello", key: "settebello" as const },
-                    { label: "Most Coins", key: "denari" as const },
-                    { label: "Most Cards", key: "carte" as const },
-                    { label: "Primiera", key: "primiera" as const },
-                  ].map(({ label, key }) => {
-                    const winsMap = game.players.reduce<Record<string, number>>(
-                      (acc, p) => {
-                        acc[p.id] =
-                          key === "carte"
-                            ? game.rounds.filter(
-                                (r) => r.carteWinnerId === p.id,
-                              ).length
-                            : key === "denari"
-                              ? game.rounds.filter(
-                                  (r) => r.denariWinnerId === p.id,
-                                ).length
-                              : key === "settebello"
-                                ? game.rounds.filter(
-                                    (r) => r.settebelloWinnerId === p.id,
-                                  ).length
-                                : game.rounds.filter(
-                                    (r) => r.primieraWinnerId === p.id,
-                                  ).length;
-                        return acc;
-                      },
-                      {},
-                    );
-
-                    const allWins = Object.values(winsMap);
-                    const maxWins = Math.max(...allWins);
-                    const isUniqueMax =
-                      maxWins > 0 &&
-                      allWins.filter((w) => w === maxWins).length === 1;
-
-                    return (
-                      <div
-                        key={key}
-                        className="grid py-1.5 items-center"
-                        style={{
-                          gridTemplateColumns: `1.5fr repeat(${game.players.length}, 1fr)`,
-                        }}
-                      >
-                        <span className="text-emerald-200 font-medium">
-                          {label}
-                        </span>
-                        {game.players.map((p) => {
-                          const wins = winsMap[p.id] ?? 0;
-                          const isHigher = isUniqueMax && wins === maxWins;
-
-                          return (
-                            <span
-                              key={p.id}
-                              className={`text-center transition-colors ${
-                                isHigher
-                                  ? "text-yellow-300 font-bold text-xs sm:text-sm"
-                                  : wins > 0
-                                    ? "text-white font-medium text-xs sm:text-sm"
-                                    : "text-emerald-400/50 font-normal text-xs sm:text-sm"
-                              }`}
-                            >
-                              {wins}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              {renderCategoryStatsTable(game)}
             </div>
           )}
         </div>
@@ -1069,7 +1211,7 @@ export default function GameHistory() {
                       : "text-emerald-200 hover:text-white hover:bg-emerald-900/60"
                   }`}
                 >
-                  Game Log ({tableHistory.length})
+                  Scorecard ({tableHistory.length})
                 </button>
               </>
             )}
@@ -1105,19 +1247,19 @@ export default function GameHistory() {
             </div>
           )}
 
-          {/* 5. Game Log View (Chronological Table Games List) */}
+          {/* 5. Scorecard View (Chronological Table Games List) */}
           {effectiveView === "all" && (
             <div
               id="all-games-panel"
               role="tabpanel"
-              aria-label="Game Log"
+              aria-label="Scorecard"
               className="space-y-3 sm:space-y-4 pb-2 animate-fade-in"
             >
               {tableHistory.map(renderGameCard)}
             </div>
           )}
 
-          {/* 6. Vs. CPU View (All-Time Running Record + Cascading CPU Match Cards) */}
+          {/* 6. Vs. CPU View (All-Time Running Record + Compact Match History List) */}
           {effectiveView === "cpu" && hasCpuGames && (
             <div
               id="vs-cpu-panel"
@@ -1127,7 +1269,21 @@ export default function GameHistory() {
             >
               {cpuMatchup &&
                 renderMatchupCard(cpuMatchup, { showGameLog: false })}
-              {cpuHistory.map(renderGameCard)}
+
+              <div className="rounded-2xl bg-emerald-900/80 border border-emerald-700/80 shadow-xl overflow-hidden">
+                <div className="flex items-center justify-between px-3.5 py-2.5 bg-emerald-950/80 border-b border-emerald-800/80">
+                  <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-emerald-200">
+                    Match History
+                  </h2>
+                  <span className="text-xs font-semibold text-emerald-300/90 tabular-nums">
+                    {cpuHistory.length}{" "}
+                    {cpuHistory.length === 1 ? "match" : "matches"}
+                  </span>
+                </div>
+                <div className="divide-y divide-emerald-800/70">
+                  {cpuHistory.map(renderCompactCpuMatchRow)}
+                </div>
+              </div>
             </div>
           )}
         </>
