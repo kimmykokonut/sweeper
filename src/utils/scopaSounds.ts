@@ -352,7 +352,8 @@ export function playRoundCompleteSound(muted: boolean): void {
 }
 
 /**
- * Crisp golden coin sparkle layered onto captures that claim the Settebello (7 of Coins).
+ * Crisp vintage cash-register "ka-ching!" (drawer latch + bright metallic bell + coin clink)
+ * when the Settebello (7 of Coins) is claimed.
  */
 export function playSettebelloSound(muted: boolean): void {
   if (muted) return;
@@ -360,8 +361,37 @@ export function playSettebelloSound(muted: boolean): void {
   if (!ctx) return;
   try {
     const now = ctx.currentTime;
-    playCoinChime(ctx, 987.77, now + 0.06, 0.28, 0.055); // B5
-    playCoinChime(ctx, 1318.51, now + 0.14, 0.38, 0.06); // E6
+
+    // "Ka-" mechanical drawer latch & slide clack
+    playNoiseFlick(ctx, now, 0.045, 2900, 0.14);
+    playNoiseFlick(ctx, now + 0.048, 0.04, 4300, 0.13);
+    playCoinChime(ctx, 1120, now + 0.015, 0.045, 0.04);
+
+    // "-Ching!" bright metallic register bell (fundamental + inharmonic bell partials)
+    const bellStart = now + 0.095;
+    playNoiseFlick(ctx, bellStart, 0.018, 5200, 0.09); // crisp hammer ping
+    const bellPartials: Array<[number, number, number]> = [
+      [1318.51, 0.65, 0.085], // E6 fundamental
+      [2637.02, 0.45, 0.042], // E7 octave shimmer
+      [3639.0, 0.3, 0.028], // 2.76x metallic bell ring
+      [5210.0, 0.16, 0.016], // high brass brilliance
+    ];
+    for (const [freq, duration, peak] of bellPartials) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, bellStart);
+      gain.gain.setValueAtTime(0.0001, bellStart);
+      gain.gain.linearRampToValueAtTime(peak, bellStart + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, bellStart + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(bellStart);
+      osc.stop(bellStart + duration + 0.02);
+    }
+
+    // Subtle trailing coin clink right behind the bell
+    playCoinChime(ctx, 1975.53, bellStart + 0.08, 0.26, 0.032); // B6
   } catch {
     // Ignore audio synthesis errors
   }
