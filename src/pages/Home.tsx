@@ -6,7 +6,10 @@ import {
   savePausedGame,
   clearGameState,
 } from "../utils/scorecardHelpers";
-import { loadActiveCpuMatch } from "../utils/cpuGameStorage";
+import {
+  clearActiveCpuMatch,
+  loadActiveCpuMatch,
+} from "../utils/cpuGameStorage";
 import {
   getCardBackImage,
   getCardImage,
@@ -20,8 +23,8 @@ function Home() {
   const [activeGame, setActiveGame] = useState<GameState | null>(() =>
     loadGameState(),
   );
-  const [activeCpuMatch] = useState<ActiveCpuMatch | null>(() =>
-    loadActiveCpuMatch(),
+  const [activeCpuMatch, setActiveCpuMatch] = useState<ActiveCpuMatch | null>(
+    () => loadActiveCpuMatch(),
   );
   const { showToast } = useToast();
   const [deckStyle, setDeckStyle] = useDeckStyle();
@@ -40,6 +43,13 @@ function Home() {
     clearGameState();
     setActiveGame(null);
     showToast("Unfinished game discarded");
+  };
+
+  const handleDiscardCpuMatch = () => {
+    if (!activeCpuMatch) return;
+    clearActiveCpuMatch();
+    setActiveCpuMatch(null);
+    showToast("Unfinished CPU match discarded");
   };
 
   const assoDenari = getCardImage("coins", "ace", deckStyle);
@@ -66,6 +76,111 @@ function Home() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [showDeckModal]);
+
+  const cpuMatchCard = hasLiveCpuMatch ? (
+    <div className="relative w-full rounded-2xl bg-emerald-950/90 border border-yellow-400/70 shadow-lg flex items-stretch overflow-hidden">
+      <Link
+        to="/play"
+        aria-label={`Resume Scopa match against Computer (${cpuResumeSummary})`}
+        className="flex-1 min-w-0 p-2.5 sm:p-3 flex items-center justify-between gap-2.5 hover:bg-emerald-900/70 transition-colors active:scale-[0.99] group cursor-pointer focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-yellow-400 focus-visible:outline-none"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          {cardBack && (
+            <img
+              src={cardBack}
+              alt=""
+              aria-hidden="true"
+              className="w-9 sm:w-10 aspect-[250/413] object-cover rounded-md shadow-md ring-1 ring-black/25 shrink-0 group-hover:scale-105 transition-transform"
+            />
+          )}
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-lg font-bold text-white group-hover:text-yellow-300 transition-colors leading-tight">
+              Resume vs. Computer
+            </h2>
+            {cpuResumeSummary && (
+              <span className="text-xs sm:text-sm text-yellow-300 font-medium block truncate">
+                {cpuResumeSummary}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="shrink-0 flex items-center justify-center size-8 sm:size-9 rounded-xl bg-yellow-400 group-hover:bg-yellow-300 text-emerald-950 font-bold transition-all shadow-xs">
+          <svg
+            className="size-4 sm:size-5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2.5}
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M9 5l7 7-7 7"
+            />
+          </svg>
+        </div>
+      </Link>
+      <button
+        type="button"
+        onClick={handleDiscardCpuMatch}
+        title="Discard unfinished CPU match"
+        aria-label="Discard unfinished CPU match"
+        className="shrink-0 min-w-[44px] px-2.5 border-l border-emerald-800/80 text-emerald-400 hover:text-red-300 hover:bg-emerald-900/70 transition-colors flex items-center justify-center cursor-pointer focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-yellow-400 focus-visible:outline-none"
+      >
+        <svg
+          className="size-4 sm:size-5"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2}
+          aria-hidden="true"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+          />
+        </svg>
+      </button>
+    </div>
+  ) : (
+    <Link
+      to="/play"
+      aria-label="Play against Computer"
+      className="w-full rounded-2xl bg-emerald-950/75 hover:bg-emerald-900/85 border border-emerald-700/80 hover:border-yellow-400/60 p-2.5 sm:p-3 flex items-center justify-between gap-3 shadow-lg transition-all active:scale-98 group cursor-pointer focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none"
+    >
+      <div className="flex items-center gap-3 min-w-0">
+        {cardBack && (
+          <img
+            src={cardBack}
+            alt=""
+            aria-hidden="true"
+            className="w-9 sm:w-10 aspect-[250/413] object-cover rounded-md shadow-md ring-1 ring-black/25 shrink-0 group-hover:scale-105 transition-transform"
+          />
+        )}
+        <h2 className="text-base sm:text-lg font-bold text-white group-hover:text-yellow-300 transition-colors leading-tight">
+          Play against Computer
+        </h2>
+      </div>
+      <div className="shrink-0 flex items-center justify-center size-8 sm:size-9 rounded-xl bg-yellow-400 group-hover:bg-yellow-300 text-emerald-950 font-bold transition-all shadow-xs">
+        <svg
+          className="size-4 sm:size-5"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2.5}
+          aria-hidden="true"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M9 5l7 7-7 7"
+          />
+        </svg>
+      </div>
+    </Link>
+  );
 
   return (
     <div className="w-full flex-1 flex flex-col justify-between items-center px-4 py-3 sm:py-5 overflow-y-auto">
@@ -146,7 +261,7 @@ function Home() {
 
 
 
-        {/* When Game is In Progress: Show Active Match Card & Primiera Quick Access */}
+        {/* When Game is In Progress: Show Active Match Card & Play against Computer */}
         {activeGame && !activeGame.isFinished ? (
           <div className="w-full space-y-3 sm:space-y-3.5 animate-fade-in">
             {/* Active Match Card */}
@@ -230,89 +345,7 @@ function Home() {
               </div>
             </div>
 
-            {/* Compact Horizontal Primiera Card with Settebello */}
-            <Link
-              to="/primiera"
-              aria-label="Primiera: Calculate highest hand score"
-              className="w-full rounded-2xl bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-800/80 hover:border-yellow-400/60 p-2.5 sm:p-3 flex items-center justify-between gap-3 shadow-md transition-all active:scale-98 group cursor-pointer"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <img
-                  src={setteBello}
-                  alt="Settebello card - Primiera calculator"
-                  className="w-9 sm:w-10 aspect-[250/413] object-contain rounded-md shadow-md ring-1 ring-black/20 shrink-0 group-hover:scale-105 transition-transform"
-                />
-                <h2 className="text-base sm:text-lg font-bold text-white group-hover:text-yellow-300 transition-colors leading-tight">
-                  Primiera Calculator
-                </h2>
-              </div>
-              <div className="shrink-0 flex items-center justify-center size-8 sm:size-9 rounded-xl bg-yellow-400 group-hover:bg-yellow-300 text-emerald-950 font-bold transition-all shadow-xs">
-                <svg
-                  className="size-4 sm:size-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2.5}
-                  aria-hidden="true"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M9 5l7 7-7 7"
-                  />
-                </svg>
-              </div>
-            </Link>
-
-            {/* Compact Play against Computer Card */}
-            <Link
-              to="/play"
-              aria-label={
-                hasLiveCpuMatch
-                  ? `Resume Scopa match against Computer (${cpuResumeSummary})`
-                  : "Play against Computer"
-              }
-              className="w-full rounded-2xl bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-800/80 hover:border-yellow-400/60 p-2.5 sm:p-3 flex items-center justify-between gap-3 shadow-md transition-all active:scale-98 group cursor-pointer"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                {cardBack && (
-                  <img
-                    src={cardBack}
-                    alt=""
-                    aria-hidden="true"
-                    className="w-9 sm:w-10 aspect-[250/413] object-cover rounded-md shadow-md ring-1 ring-black/20 shrink-0 group-hover:scale-105 transition-transform"
-                  />
-                )}
-                <div className="min-w-0">
-                  <h2 className="text-base sm:text-lg font-bold text-white group-hover:text-yellow-300 transition-colors leading-tight">
-                    {hasLiveCpuMatch
-                      ? "Resume vs. Computer"
-                      : "Play against Computer"}
-                  </h2>
-                  {cpuResumeSummary && (
-                    <span className="text-xs sm:text-sm text-yellow-300 font-medium block truncate">
-                      {cpuResumeSummary}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="shrink-0 flex items-center justify-center size-8 sm:size-9 rounded-xl bg-yellow-400 group-hover:bg-yellow-300 text-emerald-950 font-bold transition-all shadow-xs">
-                <svg
-                  className="size-4 sm:size-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2.5}
-                  aria-hidden="true"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M9 5l7 7-7 7"
-                  />
-                </svg>
-              </div>
-            </Link>
+            {cpuMatchCard}
           </div>
         ) : (
           /* Standard 2-Card Grid, Play vs. CPU Branch & Deck Switcher when No Active Game */
@@ -361,59 +394,7 @@ function Home() {
               </Link>
             </div>
 
-            {/* Play against Computer Branching Option */}
-            <Link
-              to="/play"
-              aria-label={
-                hasLiveCpuMatch
-                  ? `Resume Scopa match against Computer (${cpuResumeSummary})`
-                  : "Play against Computer"
-              }
-              className={`w-full rounded-2xl p-2.5 sm:p-3 flex items-center justify-between gap-3 shadow-lg transition-all active:scale-98 group cursor-pointer focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none ${
-                hasLiveCpuMatch
-                  ? "bg-emerald-950/90 hover:bg-emerald-900/90 border border-yellow-400/70"
-                  : "bg-emerald-950/75 hover:bg-emerald-900/85 border border-emerald-700/80 hover:border-yellow-400/60"
-              }`}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                {cardBack && (
-                  <img
-                    src={cardBack}
-                    alt=""
-                    aria-hidden="true"
-                    className="w-9 sm:w-10 aspect-[250/413] object-cover rounded-md shadow-md ring-1 ring-black/25 shrink-0 group-hover:scale-105 transition-transform"
-                  />
-                )}
-                <div className="min-w-0">
-                  <h2 className="text-base sm:text-lg font-bold text-white group-hover:text-yellow-300 transition-colors leading-tight">
-                    {hasLiveCpuMatch
-                      ? "Resume vs. Computer"
-                      : "Play against Computer"}
-                  </h2>
-                  {cpuResumeSummary && (
-                    <span className="text-xs sm:text-sm text-yellow-300 font-medium block truncate">
-                      {cpuResumeSummary}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="shrink-0 flex items-center justify-center size-8 sm:size-9 rounded-xl bg-yellow-400 group-hover:bg-yellow-300 text-emerald-950 font-bold transition-all shadow-xs">
-                <svg
-                  className="size-4 sm:size-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2.5}
-                  aria-hidden="true"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M9 5l7 7-7 7"
-                  />
-                </svg>
-              </div>
-            </Link>
+            {cpuMatchCard}
 
             {/* Deck Style Pill Trigger */}
             <div className="flex justify-center w-full">

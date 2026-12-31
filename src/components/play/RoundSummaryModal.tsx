@@ -117,7 +117,12 @@ export default function RoundSummaryModal({
                     {human.name} Wins!
                   </>
                 ) : cpuWonMatch ? (
-                  "CPU Wins!"
+                  <>
+                    <span className="animate-trophy-pop mr-1.5" aria-hidden="true">
+                      🤖
+                    </span>
+                    CPU Wins!
+                  </>
                 ) : (
                   "Match Complete"
                 )}
