@@ -49,6 +49,7 @@ import PlayTutorialBanner from "../components/play/PlayTutorialBanner";
 import CaptureChoiceModal from "../components/play/CaptureChoiceModal";
 import RoundSummaryModal from "../components/play/RoundSummaryModal";
 import ScopaRulesModal from "../components/ScopaRulesModal";
+import WinCelebration from "../components/WinCelebration";
 
 const CPU_THINK_DELAY_MS = 700;
 const CPU_DISCARD_PREVIEW_MS = 650;
@@ -58,6 +59,7 @@ const MID_ROUND_REDEAL_DELAY_MS = 550;
 const NARRATION_HOLD_MS = 2400;
 const ROUND_END_DELAY_MS = 1400;
 const SCOPA_BANNER_MS = 1500;
+const SETTEBELLO_COIN_SHOWER_MS = 2200;
 
 function isSettebelloCard(card: ScopaCard): boolean {
   return card.suit === "coins" && card.value === "seven";
@@ -93,6 +95,9 @@ export default function PlayScopa() {
     scorerName: string;
     player: ScopaRole;
   } | null>(null);
+  const [settebelloShowerId, setSettebelloShowerId] = useState<number | null>(
+    null,
+  );
   const [redealDelayMs, setRedealDelayMs] = useState<number | null>(null);
   const isMidRoundDealing = redealDelayMs !== null;
   const [playSeq, setPlaySeq] = useState<number>(0);
@@ -132,6 +137,14 @@ export default function PlayScopa() {
     }, SCOPA_BANNER_MS);
     return () => window.clearTimeout(timer);
   }, [scopaBanner]);
+
+  useEffect(() => {
+    if (settebelloShowerId === null) return;
+    const timer = window.setTimeout(() => {
+      setSettebelloShowerId(null);
+    }, SETTEBELLO_COIN_SHOWER_MS);
+    return () => window.clearTimeout(timer);
+  }, [settebelloShowerId]);
 
   // Brief empty-hand pause before mid-round re-deal cards fan in with deal SFX
   useEffect(() => {
@@ -239,11 +252,20 @@ export default function PlayScopa() {
       const nextRound = applyMove(currentMatch.currentRound, move);
       setPlaySeq((n) => n + 1);
 
-      const claimedSettebello =
-        (move.captured.length > 0 &&
-          (isSettebelloCard(move.card) ||
-            move.captured.some(isSettebelloCard))) ||
-        Boolean(nextRound.lastPlay?.sweptTableCards?.some(isSettebelloCard));
+      const capturedSettebelloInMove =
+        move.captured.length > 0 &&
+        (isSettebelloCard(move.card) || move.captured.some(isSettebelloCard));
+      const sweptSettebello = Boolean(
+        nextRound.lastPlay?.sweptTableCards?.some(isSettebelloCard),
+      );
+      const claimedSettebello = capturedSettebelloInMove || sweptSettebello;
+      const humanClaimedSettebello =
+        (capturedSettebelloInMove && nextRound.lastPlay?.player === "human") ||
+        (sweptSettebello && nextRound.lastPlay?.sweptBy === "human");
+
+      if (humanClaimedSettebello) {
+        setSettebelloShowerId(Date.now());
+      }
 
       if (nextRound.lastPlay?.isScopa) {
         const isHumanScopa = nextRound.lastPlay.player === "human";
@@ -399,6 +421,7 @@ export default function PlayScopa() {
     setPendingCaptureOptions(null);
     setPendingMove(null);
     setRedealDelayMs(null);
+    setSettebelloShowerId(null);
     setIsRoundSummaryVisible(false);
     playCardDeal(isMuted, 4);
     persistMatch(newMatch);
@@ -408,6 +431,7 @@ export default function PlayScopa() {
     if (savedMatch && !savedMatch.isFinished) {
       setPendingMove(null);
       setRedealDelayMs(null);
+      setSettebelloShowerId(null);
       setIsRoundSummaryVisible(savedMatch.currentRound.isRoundOver);
       setMatch(savedMatch);
     }
@@ -419,6 +443,7 @@ export default function PlayScopa() {
     setMatch(null);
     setPendingMove(null);
     setRedealDelayMs(null);
+    setSettebelloShowerId(null);
     setIsRoundSummaryVisible(false);
     showToast("Unfinished CPU match discarded");
   };
@@ -436,6 +461,7 @@ export default function PlayScopa() {
     setPendingCaptureOptions(null);
     setPendingMove(null);
     setRedealDelayMs(null);
+    setSettebelloShowerId(null);
     setIsRoundSummaryVisible(false);
     playCardDeal(isMuted, 4);
     persistMatch({
@@ -459,6 +485,7 @@ export default function PlayScopa() {
     setPendingCaptureOptions(null);
     setPendingMove(null);
     setRedealDelayMs(null);
+    setSettebelloShowerId(null);
     setShowRules(false);
     setMatch(null);
   };
@@ -1145,6 +1172,15 @@ export default function PlayScopa() {
           })}
         </div>
       </div>
+
+      {/* Falling Gold Denari Coins when You Claim the Settebello */}
+      {settebelloShowerId !== null && (
+        <WinCelebration
+          key={settebelloShowerId}
+          variant="coins"
+          zIndexClass="z-[56]"
+        />
+      )}
 
       {/* Center-Screen Scopa Celebration Overlay */}
       {scopaBanner && (

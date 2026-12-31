@@ -11,7 +11,7 @@ interface CelebrationPiece {
 }
 
 // Italian flag tricolor confetti (Verde #00a651, Bianco #ffffff, Rosso #ce2b37) + Gold Denari coins
-const CELEBRATION_PIECES: CelebrationPiece[] = [
+const WIN_PIECES: CelebrationPiece[] = [
   { type: "confetti", left: "5%", color: "bg-[#00a651]", delay: "0s", duration: "2.4s", drift: "18px", size: "w-2 h-3.5" },
   { type: "coin", left: "11%", delay: "0.14s", duration: "2.7s", drift: "-18px", size: "size-5 sm:size-6" },
   { type: "confetti", left: "16%", color: "bg-white", delay: "0.06s", duration: "2.3s", drift: "24px", size: "w-2 h-3" },
@@ -37,13 +37,37 @@ const CELEBRATION_PIECES: CelebrationPiece[] = [
   { type: "confetti", left: "85%", color: "bg-white", delay: "0.48s", duration: "2.5s", drift: "-22px", size: "w-2 h-3.5" },
 ];
 
-export default function WinCelebration() {
+// Compact gold Denari coin shower (e.g. when claiming the Settebello)
+const COIN_SHOWER_PIECES: CelebrationPiece[] = [
+  { type: "coin", left: "10%", delay: "0s", duration: "1.7s", drift: "16px", size: "size-5 sm:size-6" },
+  { type: "coin", left: "21%", delay: "0.12s", duration: "1.85s", drift: "-18px", size: "size-4.5 sm:size-5" },
+  { type: "coin", left: "33%", delay: "0.04s", duration: "1.65s", drift: "20px", size: "size-5.5 sm:size-6" },
+  { type: "coin", left: "45%", delay: "0.18s", duration: "1.9s", drift: "-14px", size: "size-5 sm:size-5.5" },
+  { type: "coin", left: "56%", delay: "0.06s", duration: "1.75s", drift: "18px", size: "size-4.5 sm:size-5" },
+  { type: "coin", left: "68%", delay: "0.15s", duration: "1.8s", drift: "-20px", size: "size-5.5 sm:size-6" },
+  { type: "coin", left: "79%", delay: "0.02s", duration: "1.7s", drift: "14px", size: "size-5 sm:size-5.5" },
+  { type: "coin", left: "90%", delay: "0.1s", duration: "1.85s", drift: "-16px", size: "size-4.5 sm:size-5" },
+  { type: "coin", left: "28%", delay: "0.26s", duration: "1.8s", drift: "14px", size: "size-5 sm:size-5.5" },
+  { type: "coin", left: "62%", delay: "0.24s", duration: "1.85s", drift: "-16px", size: "size-5 sm:size-5.5" },
+];
+
+interface WinCelebrationProps {
+  variant?: "win" | "coins";
+  zIndexClass?: string;
+}
+
+export default function WinCelebration({
+  variant = "win",
+  zIndexClass = "z-10",
+}: WinCelebrationProps) {
+  const pieces = variant === "coins" ? COIN_SHOWER_PIECES : WIN_PIECES;
+
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-0 pointer-events-none overflow-hidden z-10"
+      className={`fixed inset-0 pointer-events-none overflow-hidden ${zIndexClass}`}
     >
-      {CELEBRATION_PIECES.map((piece, idx) =>
+      {pieces.map((piece, idx) =>
         piece.type === "coin" ? (
           <span
             key={idx}
