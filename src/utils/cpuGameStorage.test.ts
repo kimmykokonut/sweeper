@@ -3,11 +3,14 @@ import type { ActiveCpuMatch } from "../types";
 import {
   CPU_ACTIVE_GAME_STORAGE_KEY,
   CPU_LAST_SETUP_STORAGE_KEY,
+  PLAY_TUTORIAL_SEEN_KEY,
   clearActiveCpuMatch,
   loadActiveCpuMatch,
   loadLastCpuSetup,
+  loadPlayTutorialSeen,
   saveActiveCpuMatch,
   saveLastCpuSetup,
+  savePlayTutorialSeen,
 } from "./cpuGameStorage";
 import { createDeck, dealInitialRound } from "./scopaEngine";
 
@@ -105,6 +108,20 @@ describe("cpuGameStorage", () => {
 
       mockStorage[CPU_LAST_SETUP_STORAGE_KEY] = "not-json";
       expect(loadLastCpuSetup()).toBeNull();
+    });
+  });
+
+  describe("play tutorial seen storage", () => {
+    it("should default to false and persist seen preference", () => {
+      expect(loadPlayTutorialSeen()).toBe(false);
+
+      savePlayTutorialSeen(true);
+      expect(mockStorage[PLAY_TUTORIAL_SEEN_KEY]).toBe("true");
+      expect(loadPlayTutorialSeen()).toBe(true);
+
+      savePlayTutorialSeen(false);
+      expect(mockStorage[PLAY_TUTORIAL_SEEN_KEY]).toBe("false");
+      expect(loadPlayTutorialSeen()).toBe(false);
     });
   });
 });

@@ -2,6 +2,7 @@ import type { ActiveCpuMatch, CpuDifficulty, CpuGameSetup } from "../types";
 
 export const CPU_ACTIVE_GAME_STORAGE_KEY = "sweeper_active_cpu_game";
 export const CPU_LAST_SETUP_STORAGE_KEY = "sweeper_last_cpu_setup";
+export const PLAY_TUTORIAL_SEEN_KEY = "sweeper_play_tutorial_seen";
 
 function isValidDifficulty(val: unknown): val is CpuDifficulty {
   return val === "casual" || val === "smart";
@@ -106,5 +107,21 @@ export function loadLastCpuSetup(): CpuGameSetup | null {
   } catch (err) {
     console.error("Failed to load last CPU setup from localStorage", err);
     return null;
+  }
+}
+
+export function loadPlayTutorialSeen(): boolean {
+  try {
+    return localStorage.getItem(PLAY_TUTORIAL_SEEN_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function savePlayTutorialSeen(seen: boolean): void {
+  try {
+    localStorage.setItem(PLAY_TUTORIAL_SEEN_KEY, seen ? "true" : "false");
+  } catch {
+    // Ignore storage errors (e.g., private browsing quota)
   }
 }

@@ -15,7 +15,9 @@ import {
 import {
   clearActiveCpuMatch,
   loadActiveCpuMatch,
+  loadPlayTutorialSeen,
   saveActiveCpuMatch,
+  savePlayTutorialSeen,
 } from "../utils/cpuGameStorage";
 import {
   applyMove,
@@ -43,6 +45,7 @@ import {
 import { useToast } from "../context/ToastContext";
 import CpuGameSetup from "../components/play/CpuGameSetup";
 import PlayingCard from "../components/play/PlayingCard";
+import PlayTutorialBanner from "../components/play/PlayTutorialBanner";
 import CaptureChoiceModal from "../components/play/CaptureChoiceModal";
 import RoundSummaryModal from "../components/play/RoundSummaryModal";
 
@@ -90,6 +93,14 @@ export default function PlayScopa() {
   } | null>(null);
   const [redealDelayMs, setRedealDelayMs] = useState<number | null>(null);
   const isMidRoundDealing = redealDelayMs !== null;
+  const [tutorialStage, setTutorialStage] = useState<"select" | "hud" | null>(
+    () => (loadPlayTutorialSeen() ? null : "select"),
+  );
+
+  const dismissTutorial = useCallback(() => {
+    setTutorialStage(null);
+    savePlayTutorialSeen(true);
+  }, []);
 
   const handleToggleMute = () => {
     setIsMuted((prev) => {
@@ -120,9 +131,11 @@ export default function PlayScopa() {
     return () => window.clearTimeout(timer);
   }, [redealDelayMs, isMuted]);
 
-  // Escape key closes capture picker or deselects active hand card
+  // Escape key closes capture picker, deselects active hand card, or dismisses final tutorial tip
   useEffect(() => {
-    if (!pendingCaptureOptions && !selectedCardId) return;
+    if (!pendingCaptureOptions && !selectedCardId && tutorialStage !== "hud") {
+      return;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       if (pendingCaptureOptions) {
@@ -130,11 +143,13 @@ export default function PlayScopa() {
         setSelectedCardId(null);
       } else if (selectedCardId) {
         setSelectedCardId(null);
+      } else if (tutorialStage === "hud") {
+        dismissTutorial();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [pendingCaptureOptions, selectedCardId]);
+  }, [pendingCaptureOptions, selectedCardId, tutorialStage, dismissTutorial]);
 
   // Brief visual beat at the end of a round before revealing RoundSummaryModal
   useEffect(() => {
@@ -308,6 +323,9 @@ export default function PlayScopa() {
   const commitHumanMove = (move: ScopaMove) => {
     if (!match) return;
     setSelectedCardId(null);
+    if (tutorialStage === "select") {
+      setTutorialStage("hud");
+    }
     if (move.captured.length > 0) {
       playCardPlace(isMuted);
       setPendingMove({ player: "human", move });
@@ -470,13 +488,18 @@ export default function PlayScopa() {
   const handleHandCardTap = (card: ScopaCard) => {
     if (!isHumanTurn) return;
 
+    // Starting your next turn auto-completes the final HUD tip
+    if (tutorialStage === "hud") {
+      dismissTutorial();
+    }
+
     // Tapping the already-selected card deselects it
     if (selectedCardId === card.id) {
       setSelectedCardId(null);
       return;
     }
 
-    // First tap selects the card and previews legal table targets (or table discard zone)
+    // First tap selects the card and previews legal table targets (or table discard slot)
     playCardSelect(isMuted);
     setSelectedCardId(card.id);
   };
@@ -609,6 +632,18 @@ export default function PlayScopa() {
         ? "basis-[calc(25%-0.45rem)] max-w-[14.5svh]"
         : "basis-[calc(20%-0.45rem)] max-w-[12.5svh]";
 
+  // Interactive first-time UI walkthrough steps (non-blocking coach-marks)
+  const activeTutorialStep: 1 | 2 | 3 | null =
+    !isHumanTurn || pendingCaptureOptions
+      ? null
+      : tutorialStage === "select"
+        ? selectedCard
+          ? 2
+          : 1
+        : tutorialStage === "hud"
+          ? 3
+          : null;
+
   return (
     <div
       className="fixed inset-0 z-50 h-[100dvh] flex flex-col justify-between text-white overflow-hidden px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-3"
@@ -618,8 +653,8 @@ export default function PlayScopa() {
       }}
     >
       {/* 1. Top Bar: Exit | Clean Scoreboard | Mini Deck with "X left" */}
-      <div className="w-full max-w-2xl mx-auto shrink-0 space-y-2">
-        <div className="flex items-center justify-between gap-2">
+      <div className="relative w-full max-w-2xl mx-auto shrink-0 space-y-2">
+        <div className="relative flex items-center justify-between gap-2">
           <div className="flex items-center gap-0.5 shrink-0">
             <button
               type="button"
@@ -761,6 +796,20 @@ export default function PlayScopa() {
               </span>
             </span>
           </div>
+
+          {/* Interactive Walkthrough Step 3 (points straight up at scoreboard & deck) */}
+          {activeTutorialStep === 3 && (
+            <div className="absolute left-0 right-0 top-full mt-2 z-40 px-1">
+              <PlayTutorialBanner
+                step={3}
+                message="Scores, Scope 🧹 & cards left stay up here."
+                arrowDirection="up"
+                actionLabel="Got it"
+                isPrimaryAction
+                onAction={dismissTutorial}
+              />
+            </div>
+          )}
         </div>
 
         {/* CPU Hand Row (CPU label kept next to their hand, fixed height) */}
@@ -843,7 +892,29 @@ export default function PlayScopa() {
         onClick={handleTabletopClick}
       >
         {(round.table.length > 0 || isDiscardSelected) && (
-          <div className="w-full flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+          <div className="relative w-full">
+            {/* Interactive Walkthrough Step 2 (anchored right above table cards, pointing directly down at them) */}
+            {activeTutorialStep === 2 && (
+              <div
+                className="absolute left-0 right-0 bottom-full mb-3 z-40 px-1"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <PlayTutorialBanner
+                  step={2}
+                  message={
+                    isDiscardSelected
+                      ? "Tap the + slot to play your card to the table."
+                      : "Tap a highlighted card to capture."
+                  }
+                  subtext="Or tap your card again to deselect."
+                  arrowDirection="down"
+                  actionLabel="Skip"
+                  onAction={dismissTutorial}
+                />
+              </div>
+            )}
+
+            <div className="w-full flex flex-wrap items-center justify-center gap-2 sm:gap-3">
             {round.table.map((card, index) => {
               const isActivelyCapturing = capturingTableIds.has(card.id);
               const isHumanTarget = highlightedTableCardIds.has(card.id);
@@ -908,15 +979,16 @@ export default function PlayScopa() {
                 </div>
               </button>
             )}
+            </div>
           </div>
         )}
       </div>
 
       {/* 3. Bottom Player Area (Narration Pill + Fixed-Height 3-Slot Hand, Dimmed When Waiting) */}
-      <div className="w-full max-w-2xl mx-auto shrink-0 flex flex-col items-center gap-2 pb-0.5">
+      <div className="relative w-full max-w-2xl mx-auto shrink-0 flex flex-col items-center gap-2 pb-0.5">
         {/* Quiet Narration Pill (fixed height so layout never shifts when empty) */}
         <div className="w-full max-w-lg min-h-[2.25rem] flex items-center justify-center">
-          {narrationText && (
+          {narrationText && activeTutorialStep !== 1 && (
             <div
               aria-live="polite"
               className={`max-w-full inline-flex items-center gap-2 text-center text-sm sm:text-base font-semibold rounded-full px-4 py-1.5 transition-colors ${
@@ -945,6 +1017,18 @@ export default function PlayScopa() {
               : "opacity-45 brightness-75 saturate-75 scale-[0.98]"
           }`}
         >
+          {/* Interactive Walkthrough Step 1 (anchored right above hand with zero layout shift) */}
+          {activeTutorialStep === 1 && (
+            <div className="absolute left-0 right-0 bottom-full mb-2.5 z-40 px-1">
+              <PlayTutorialBanner
+                step={1}
+                message="Tap a card in your hand to select it."
+                arrowDirection="down"
+                actionLabel="Skip"
+                onAction={dismissTutorial}
+              />
+            </div>
+          )}
           {[0, 1, 2].map((slotIndex) => {
             const card = visibleHumanHand[slotIndex];
             if (!card) {
