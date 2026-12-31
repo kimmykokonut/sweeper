@@ -576,6 +576,16 @@ export default function PlayScopa() {
     if (!isHumanTurn || !selectedCard) return;
     if (!highlightedTableCardIds.has(tableCard.id)) return;
 
+    // When multiple multi-card capture groupings exist (e.g. 2+5 vs 3+4),
+    // always open the choice modal so the player explicitly confirms which grouping to capture.
+    const hasMultipleGroupings =
+      selectedLegalMoves.length > 1 &&
+      selectedLegalMoves.some((m) => m.captured.length > 1);
+    if (hasMultipleGroupings) {
+      setPendingCaptureOptions(selectedLegalMoves);
+      return;
+    }
+
     const matchingMoves = selectedLegalMoves.filter((m) =>
       m.captured.some((c) => c.id === tableCard.id),
     );
@@ -1038,7 +1048,7 @@ export default function PlayScopa() {
                     deckStyle={deckStyle}
                     highlighted={isHighlighted}
                     dimmed={isDimmed}
-                    showRankBadge={isHumanTarget}
+                    showRankBadge={isHumanTarget || isActivelyCapturing}
                     onClick={
                       isHumanTarget ? () => handleTableCardTap(card) : undefined
                     }
