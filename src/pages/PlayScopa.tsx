@@ -659,7 +659,7 @@ export default function PlayScopa() {
           roundResult={match.lastRoundResult}
           onNextRound={handleNextRound}
           onPlayAgain={handlePlayAgain}
-          onViewHistory={() => navigate("/history")}
+          onViewHistory={() => navigate("/history", { state: { tab: "cpu" } })}
           onExit={() => {
             setMatch(null);
             navigate("/");

@@ -49,13 +49,10 @@ export default function CpuGameSetup({
   return (
     <div className="w-full max-w-lg mx-auto flex-1 flex flex-col justify-center gap-4 sm:gap-5 my-auto px-4 py-3 sm:py-5 min-h-0 overflow-y-auto text-white">
       {/* Header */}
-      <div className="text-center space-y-1 shrink-0">
+      <div className="text-center shrink-0">
         <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-          Play vs. CPU
+          Let&apos;s play Scopa!
         </h1>
-        <p className="text-sm sm:text-base text-emerald-200/90">
-          Standard 1v1 Italian Scopa
-        </p>
       </div>
 
       {/* Suit Badges Row (matches GameSetup) */}
@@ -77,20 +74,39 @@ export default function CpuGameSetup({
         ))}
       </div>
 
-      {/* Resume Unfinished CPU Match Banner */}
+      {/* Resume Unfinished Match Banner */}
       {existingMatch && !existingMatch.isFinished && existingHuman && existingCpu && (
         <div className="rounded-2xl border border-yellow-400/70 bg-emerald-950/90 p-3.5 shadow-md space-y-2.5 animate-fade-in">
           <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-yellow-300 font-bold text-base">
-                Match in Progress
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="text-white font-bold text-base leading-tight">
+                  Match in Progress
+                </span>
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-900/90 border border-emerald-700/70 text-emerald-200">
+                  Round {existingMatch.currentRound.roundNumber}
+                </span>
               </div>
-              <p className="text-sm text-emerald-200 truncate">
-                {existingHuman.name}{" "}
-                {latestRound?.cumulativeTotals[existingHuman.id] ?? 0} –{" "}
-                {latestRound?.cumulativeTotals[existingCpu.id] ?? 0}{" "}
-                {existingCpu.name} • Round{" "}
-                {existingMatch.currentRound.roundNumber}
+              <p className="text-sm text-emerald-100 flex flex-wrap items-center gap-x-2">
+                <span className="whitespace-nowrap">
+                  <span className="font-medium text-emerald-200/90">
+                    {existingHuman.name}:{" "}
+                  </span>
+                  <span className="text-yellow-300 font-bold">
+                    {latestRound?.cumulativeTotals[existingHuman.id] ?? 0} pts
+                  </span>
+                </span>
+                <span className="text-emerald-500/80" aria-hidden="true">
+                  •
+                </span>
+                <span className="whitespace-nowrap">
+                  <span className="font-medium text-emerald-200/90">
+                    Computer:{" "}
+                  </span>
+                  <span className="text-yellow-300 font-bold">
+                    {latestRound?.cumulativeTotals[existingCpu.id] ?? 0} pts
+                  </span>
+                </span>
               </p>
             </div>
             <button
