@@ -10,6 +10,7 @@ import type {
 import {
   formatCardLabel,
   getCardBackImage,
+  getCardImage,
   useDeckStyle,
 } from "../utils/cardData";
 import {
@@ -57,9 +58,25 @@ const CPU_CAPTURE_PREVIEW_MS = 1500;
 const HUMAN_CAPTURE_PREVIEW_MS = 450;
 const MID_ROUND_REDEAL_DELAY_MS = 550;
 const NARRATION_HOLD_MS = 2400;
-const ROUND_END_DELAY_MS = 1400;
-const SCOPA_BANNER_MS = 1500;
+const ROUND_END_DELAY_MS = 1600;
+const ROUND_END_SWEEP_HOLD_MS = 1350;
+const ROUND_END_SWEEP_TOTAL_MS = 2600;
+const CELEBRATION_BANNER_MS = 1500;
 const SETTEBELLO_COIN_SHOWER_MS = 2200;
+
+interface CelebrationBannerState {
+  id: number;
+  type: "scopa" | "settebello" | "both";
+  scorerName: string;
+  player: ScopaRole;
+}
+
+interface SweepingCardsState {
+  cards: ScopaCard[];
+  sweptBy: ScopaRole;
+  sweptByName: string;
+  hasSettebello: boolean;
+}
 
 function isSettebelloCard(card: ScopaCard): boolean {
   return card.suit === "coins" && card.value === "seven";
@@ -90,11 +107,11 @@ export default function PlayScopa() {
   const [isRoundSummaryVisible, setIsRoundSummaryVisible] = useState<boolean>(
     () => Boolean(match?.currentRound.isRoundOver),
   );
-  const [scopaBanner, setScopaBanner] = useState<{
-    id: number;
-    scorerName: string;
-    player: ScopaRole;
-  } | null>(null);
+  const [celebrationBanner, setCelebrationBanner] =
+    useState<CelebrationBannerState | null>(null);
+  const [sweepingInfo, setSweepingInfo] = useState<SweepingCardsState | null>(
+    null,
+  );
   const [settebelloShowerId, setSettebelloShowerId] = useState<number | null>(
     null,
   );
@@ -131,12 +148,35 @@ export default function PlayScopa() {
   };
 
   useEffect(() => {
-    if (!scopaBanner) return;
+    if (!celebrationBanner) return;
     const timer = window.setTimeout(() => {
-      setScopaBanner(null);
-    }, SCOPA_BANNER_MS);
+      setCelebrationBanner(null);
+    }, CELEBRATION_BANNER_MS);
     return () => window.clearTimeout(timer);
-  }, [scopaBanner]);
+  }, [celebrationBanner]);
+
+  // Hold leftover end-of-round table cards visibly highlighted before sweeping them away
+  useEffect(() => {
+    if (!sweepingInfo) return;
+    const timer = window.setTimeout(() => {
+      const info = sweepingInfo;
+      setSweepingInfo(null);
+      playCardCapture(isMuted);
+      if (info.hasSettebello) {
+        playSettebelloSound(isMuted);
+        if (info.sweptBy === "human") {
+          setSettebelloShowerId(Date.now());
+        }
+        setCelebrationBanner({
+          id: Date.now(),
+          type: "settebello",
+          scorerName: info.sweptByName,
+          player: info.sweptBy,
+        });
+      }
+    }, ROUND_END_SWEEP_HOLD_MS);
+    return () => window.clearTimeout(timer);
+  }, [sweepingInfo, isMuted]);
 
   useEffect(() => {
     if (settebelloShowerId === null) return;
@@ -208,9 +248,14 @@ export default function PlayScopa() {
       return;
     }
 
-    const delay = match.currentRound.lastPlay?.isScopa
-      ? SCOPA_BANNER_MS
-      : ROUND_END_DELAY_MS;
+    const sweptCards = match.currentRound.lastPlay?.sweptTableCards ?? [];
+    const sweptHasSettebello = sweptCards.some(isSettebelloCard);
+    const delay =
+      sweptCards.length > 0
+        ? sweptHasSettebello
+          ? ROUND_END_SWEEP_HOLD_MS + CELEBRATION_BANNER_MS + 100
+          : ROUND_END_SWEEP_TOTAL_MS
+        : ROUND_END_DELAY_MS;
 
     const timer = window.setTimeout(() => {
       setIsRoundSummaryVisible(true);
@@ -255,50 +300,73 @@ export default function PlayScopa() {
       const capturedSettebelloInMove =
         move.captured.length > 0 &&
         (isSettebelloCard(move.card) || move.captured.some(isSettebelloCard));
-      const sweptSettebello = Boolean(
-        nextRound.lastPlay?.sweptTableCards?.some(isSettebelloCard),
-      );
-      const claimedSettebello = capturedSettebelloInMove || sweptSettebello;
-      const humanClaimedSettebello =
-        (capturedSettebelloInMove && nextRound.lastPlay?.player === "human") ||
-        (sweptSettebello && nextRound.lastPlay?.sweptBy === "human");
+      const sweptTableCards = nextRound.lastPlay?.sweptTableCards ?? [];
+      const sweptSettebello = sweptTableCards.some(isSettebelloCard);
 
-      if (humanClaimedSettebello) {
+      const movePlayer = nextRound.lastPlay?.player ?? currentMatch.currentRound.currentTurn;
+      const movePlayerName =
+        movePlayer === "human"
+          ? currentMatch.players[0].name
+          : currentMatch.players[1].name;
+
+      if (capturedSettebelloInMove && movePlayer === "human") {
         setSettebelloShowerId(Date.now());
       }
 
+      const showedBannerNow =
+        Boolean(nextRound.lastPlay?.isScopa) || capturedSettebelloInMove;
+
       if (nextRound.lastPlay?.isScopa) {
-        const isHumanScopa = nextRound.lastPlay.player === "human";
-        const who = isHumanScopa
-          ? currentMatch.players[0].name
-          : currentMatch.players[1].name;
-        setScopaBanner({
+        const isHumanScopa = movePlayer === "human";
+        setCelebrationBanner({
           id: Date.now(),
-          scorerName: who,
-          player: nextRound.lastPlay.player,
+          type: capturedSettebelloInMove ? "both" : "scopa",
+          scorerName: movePlayerName,
+          player: movePlayer,
         });
         if (isHumanScopa) {
           playScopaSound(isMuted);
         } else {
           playCpuScopaSound(isMuted);
         }
+      } else if (capturedSettebelloInMove) {
+        playCardCapture(isMuted);
+        playSettebelloSound(isMuted);
+        setCelebrationBanner({
+          id: Date.now(),
+          type: "settebello",
+          scorerName: movePlayerName,
+          player: movePlayer,
+        });
       } else if (move.captured.length > 0) {
         playCardCapture(isMuted);
-        if (claimedSettebello) {
-          playSettebelloSound(isMuted);
-        }
       } else {
         playCardPlace(isMuted);
-        if (claimedSettebello) {
-          playSettebelloSound(isMuted);
-        }
+      }
+
+      // If leftover table cards are swept at round end, keep them visibly glowing before clearing
+      if (
+        nextRound.isRoundOver &&
+        sweptTableCards.length > 0 &&
+        nextRound.lastPlay?.sweptBy
+      ) {
+        const sweeperRole = nextRound.lastPlay.sweptBy;
+        setSweepingInfo({
+          cards: sweptTableCards,
+          sweptBy: sweeperRole,
+          sweptByName:
+            sweeperRole === "human"
+              ? currentMatch.players[0].name
+              : currentMatch.players[1].name,
+          hasSettebello: sweptSettebello,
+        });
       }
 
       // Hold a brief empty-hand beat before fresh mid-round hands fan in
       if (nextRound.stock.length < prevStockCount) {
         setRedealDelayMs(
-          nextRound.lastPlay?.isScopa
-            ? SCOPA_BANNER_MS
+          showedBannerNow
+            ? CELEBRATION_BANNER_MS
             : MID_ROUND_REDEAL_DELAY_MS,
         );
       }
@@ -345,7 +413,7 @@ export default function PlayScopa() {
       match.isFinished ||
       match.currentRound.isRoundOver ||
       pendingMove ||
-      scopaBanner ||
+      celebrationBanner ||
       isMidRoundDealing ||
       showRules
     ) {
@@ -360,7 +428,7 @@ export default function PlayScopa() {
     }, CPU_THINK_DELAY_MS);
 
     return () => window.clearTimeout(timer);
-  }, [match, pendingMove, scopaBanner, isMidRoundDealing, showRules, isMuted]);
+  }, [match, pendingMove, celebrationBanner, isMidRoundDealing, showRules, isMuted]);
 
   // Step 2 for previewed moves (human captures & all CPU plays): hold long enough to read, then resolve
   useEffect(() => {
@@ -421,6 +489,8 @@ export default function PlayScopa() {
     setPendingCaptureOptions(null);
     setPendingMove(null);
     setRedealDelayMs(null);
+    setCelebrationBanner(null);
+    setSweepingInfo(null);
     setSettebelloShowerId(null);
     setIsRoundSummaryVisible(false);
     playCardDeal(isMuted, 4);
@@ -431,6 +501,8 @@ export default function PlayScopa() {
     if (savedMatch && !savedMatch.isFinished) {
       setPendingMove(null);
       setRedealDelayMs(null);
+      setCelebrationBanner(null);
+      setSweepingInfo(null);
       setSettebelloShowerId(null);
       setIsRoundSummaryVisible(savedMatch.currentRound.isRoundOver);
       setMatch(savedMatch);
@@ -443,6 +515,8 @@ export default function PlayScopa() {
     setMatch(null);
     setPendingMove(null);
     setRedealDelayMs(null);
+    setCelebrationBanner(null);
+    setSweepingInfo(null);
     setSettebelloShowerId(null);
     setIsRoundSummaryVisible(false);
     showToast("Unfinished CPU match discarded");
@@ -461,6 +535,8 @@ export default function PlayScopa() {
     setPendingCaptureOptions(null);
     setPendingMove(null);
     setRedealDelayMs(null);
+    setCelebrationBanner(null);
+    setSweepingInfo(null);
     setSettebelloShowerId(null);
     setIsRoundSummaryVisible(false);
     playCardDeal(isMuted, 4);
@@ -485,6 +561,8 @@ export default function PlayScopa() {
     setPendingCaptureOptions(null);
     setPendingMove(null);
     setRedealDelayMs(null);
+    setCelebrationBanner(null);
+    setSweepingInfo(null);
     setSettebelloShowerId(null);
     setShowRules(false);
     setMatch(null);
@@ -696,7 +774,17 @@ export default function PlayScopa() {
     return "";
   })();
 
+  const isEndSweepNarration = Boolean(
+    !pendingMove &&
+      !selectedCard &&
+      round.isRoundOver &&
+      round.lastPlay?.sweptTableCards &&
+      round.lastPlay.sweptTableCards.length > 0 &&
+      round.lastPlay.sweptBy,
+  );
+
   const cardBackImg = getCardBackImage(deckStyle);
+  const settebelloImg = getCardImage("coins", "seven", deckStyle);
   const isCpuTurn =
     round.currentTurn === "cpu" &&
     !round.isRoundOver &&
@@ -704,12 +792,14 @@ export default function PlayScopa() {
     !isMidRoundDealing;
   const visibleCpuHand = isMidRoundDealing ? [] : round.hands.cpu;
   const visibleHumanHand = isMidRoundDealing ? [] : round.hands.human;
+  const displayedTableCards = sweepingInfo ? sweepingInfo.cards : round.table;
   const displayedStockCount = isMidRoundDealing
     ? round.stock.length + round.hands.human.length + round.hands.cpu.length
     : round.stock.length;
 
   // Always 4 cards across (5 across only if 9+ cards pile up), responsive to width & height
-  const effectiveTableCount = round.table.length + (isDiscardSelected ? 1 : 0);
+  const effectiveTableCount =
+    displayedTableCards.length + (isDiscardSelected ? 1 : 0);
   const tableCardSizeClass =
     effectiveTableCount <= 4
       ? "basis-[calc(25%-0.45rem)] max-w-[23svh]"
@@ -990,7 +1080,7 @@ export default function PlayScopa() {
         }`}
         onClick={handleTabletopClick}
       >
-        {(round.table.length > 0 || isDiscardSelected) && (
+        {(displayedTableCards.length > 0 || isDiscardSelected) && (
           <div className="relative w-full">
             {/* Interactive Walkthrough Step 2 (anchored right above table cards, pointing directly down at them) */}
             {activeTutorialStep === 2 && (
@@ -1014,16 +1104,21 @@ export default function PlayScopa() {
             )}
 
             <div className="w-full flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-            {round.table.map((card, index) => {
-              const isActivelyCapturing = capturingTableIds.has(card.id);
-              const isHumanTarget = highlightedTableCardIds.has(card.id);
+            {displayedTableCards.map((card, index) => {
+              const isSweepingOut = Boolean(sweepingInfo);
+              const isActivelyCapturing =
+                isSweepingOut || capturingTableIds.has(card.id);
+              const isHumanTarget =
+                !isSweepingOut && highlightedTableCardIds.has(card.id);
               const isHighlighted = isActivelyCapturing || isHumanTarget;
               const isDimmed =
-                (capturingTableIds.size > 0 && !isActivelyCapturing) ||
-                (Boolean(selectedCard) &&
-                  highlightedTableCardIds.size > 0 &&
-                  !isHumanTarget);
-              const isNewlyLanded = newlyLandedInfo?.id === card.id;
+                !isSweepingOut &&
+                ((capturingTableIds.size > 0 && !isActivelyCapturing) ||
+                  (Boolean(selectedCard) &&
+                    highlightedTableCardIds.size > 0 &&
+                    !isHumanTarget));
+              const isNewlyLanded =
+                !isSweepingOut && newlyLandedInfo?.id === card.id;
 
               const animClass = isActivelyCapturing
                 ? "animate-card-capture"
@@ -1085,20 +1180,24 @@ export default function PlayScopa() {
 
       {/* 3. Bottom Player Area (Narration Pill + Fixed-Height 3-Slot Hand, Dimmed When Waiting) */}
       <div className="relative w-full max-w-2xl mx-auto shrink-0 flex flex-col items-center gap-2 pb-0.5">
-        {/* Quiet Narration Pill (fixed height so layout never shifts when empty) */}
+        {/* Quiet Narration Pill (enlarged during end-of-round final sweep so it's unmistakable) */}
         <div className="w-full max-w-lg min-h-[2.25rem] flex items-center justify-center">
           {narrationText && activeTutorialStep !== 1 && (
             <div
               aria-live="polite"
-              className={`max-w-full inline-flex items-center gap-2 text-center text-sm sm:text-base font-semibold rounded-full px-4 py-1.5 transition-colors ${
-                isSettebelloNarration
-                  ? "bg-yellow-400/25 text-yellow-200 ring-1 ring-yellow-400/70 shadow-xs shadow-yellow-400/20"
-                  : selectedCard || pendingMove?.player === "human"
-                    ? "bg-yellow-400/20 text-yellow-200 ring-1 ring-yellow-400/50"
-                    : "bg-emerald-950/50 text-emerald-100/95"
+              className={`max-w-full inline-flex items-center gap-2 text-center rounded-full transition-all ${
+                isEndSweepNarration
+                  ? "text-base sm:text-lg font-bold px-5 py-2 bg-yellow-400/20 text-yellow-200 ring-1 ring-yellow-400/75 shadow-md"
+                  : isSettebelloNarration
+                    ? "text-sm sm:text-base font-semibold px-4 py-1.5 bg-yellow-400/25 text-yellow-200 ring-1 ring-yellow-400/70 shadow-xs shadow-yellow-400/20"
+                    : selectedCard || pendingMove?.player === "human"
+                      ? "text-sm sm:text-base font-semibold px-4 py-1.5 bg-yellow-400/20 text-yellow-200 ring-1 ring-yellow-400/50"
+                      : "text-sm sm:text-base font-semibold px-4 py-1.5 bg-emerald-950/50 text-emerald-100/95"
               }`}
             >
-              <span className="truncate">{narrationText}</span>
+              <span className={isEndSweepNarration ? "" : "truncate"}>
+                {narrationText}
+              </span>
               {isSettebelloNarration && (
                 <span className="shrink-0 text-[11px] sm:text-xs font-extrabold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-yellow-400 text-emerald-950">
                   ★ Settebello
@@ -1192,41 +1291,67 @@ export default function PlayScopa() {
         />
       )}
 
-      {/* Center-Screen Scopa Celebration Overlay */}
-      {scopaBanner && (
+      {/* Center-Screen Scopa / Settebello Celebration Overlay */}
+      {celebrationBanner && (
         <div
-          key={scopaBanner.id}
+          key={celebrationBanner.id}
           role="status"
           aria-live="assertive"
           className="fixed inset-0 z-[58] pointer-events-none flex items-center justify-center px-4"
         >
           <div
-            className={`animate-scopa-pop flex flex-col items-center gap-1 rounded-3xl bg-emerald-950/90 border-2 px-8 py-5 shadow-2xl backdrop-blur-xs ${
-              scopaBanner.player === "human"
+            className={`animate-scopa-pop flex flex-col items-center gap-1.5 rounded-3xl bg-emerald-950/92 border-2 px-7 py-5 shadow-2xl backdrop-blur-xs ${
+              celebrationBanner.player === "human"
                 ? "border-yellow-400 shadow-yellow-400/30"
                 : "border-rose-400/90 shadow-rose-500/25"
             }`}
           >
-            <span className="text-4xl sm:text-5xl leading-none" aria-hidden="true">
-              🧹
-            </span>
+            {celebrationBanner.type === "scopa" ? (
+              <span
+                className="text-4xl sm:text-5xl leading-none"
+                aria-hidden="true"
+              >
+                🧹
+              </span>
+            ) : (
+              settebelloImg && (
+                <img
+                  src={settebelloImg}
+                  alt="Seven of Coins (Settebello)"
+                  className={`w-16 sm:w-20 aspect-[250/413] object-cover rounded-lg shadow-xl ring-2 ${
+                    celebrationBanner.player === "human"
+                      ? "ring-yellow-300"
+                      : "ring-rose-300"
+                  }`}
+                />
+              )
+            )}
             <span
-              className={`text-3xl sm:text-4xl font-black tracking-wider drop-shadow-md ${
-                scopaBanner.player === "human"
+              className={`font-black tracking-wider drop-shadow-md text-center ${
+                celebrationBanner.type === "both"
+                  ? "text-xl sm:text-2xl"
+                  : "text-2xl sm:text-3xl"
+              } ${
+                celebrationBanner.player === "human"
                   ? "text-yellow-300"
                   : "text-rose-300"
               }`}
             >
-              SCOPA!
+              {celebrationBanner.type === "both"
+                ? "🧹 SCOPA & SETTEBELLO!"
+                : celebrationBanner.type === "settebello"
+                  ? "SETTEBELLO!"
+                  : "SCOPA!"}
             </span>
             <span
               className={`text-sm sm:text-base font-bold ${
-                scopaBanner.player === "human"
+                celebrationBanner.player === "human"
                   ? "text-emerald-100"
                   : "text-rose-100/90"
               }`}
             >
-              {scopaBanner.scorerName} +1 pt
+              {celebrationBanner.scorerName}{" "}
+              {celebrationBanner.type === "both" ? "+2 pts" : "+1 pt"}
             </span>
           </div>
         </div>
