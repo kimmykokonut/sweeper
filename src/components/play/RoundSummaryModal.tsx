@@ -1,4 +1,5 @@
 import type { ActiveCpuMatch, ScopaRoundResult } from "../../types";
+import WinCelebration from "../WinCelebration";
 
 interface RoundSummaryModalProps {
   match: ActiveCpuMatch;
@@ -92,9 +93,11 @@ export default function RoundSummaryModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="round-summary-title"
-      className="fixed inset-0 z-[55] bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-[55] bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in overflow-hidden"
     >
-      <div className="w-full max-w-sm rounded-2xl bg-emerald-900 border border-emerald-700 shadow-2xl text-white overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)]">
+      {humanWonMatch && <WinCelebration />}
+
+      <div className="relative z-20 w-full max-w-sm rounded-2xl bg-emerald-900 border border-emerald-700 shadow-2xl text-white overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)]">
         {/* Header */}
         <div className="px-4 py-3.5 bg-emerald-950/90 border-b border-emerald-800 text-center shrink-0">
           {match.isFinished ? (
@@ -106,11 +109,18 @@ export default function RoundSummaryModal({
                 id="round-summary-title"
                 className="text-xl sm:text-2xl font-extrabold text-white mt-0.5"
               >
-                {humanWonMatch
-                  ? `🏆 ${human.name} Wins!`
-                  : cpuWonMatch
-                    ? "CPU Wins!"
-                    : "Match Complete"}
+                {humanWonMatch ? (
+                  <>
+                    <span className="animate-trophy-pop mr-1.5" aria-hidden="true">
+                      🏆
+                    </span>
+                    {human.name} Wins!
+                  </>
+                ) : cpuWonMatch ? (
+                  "CPU Wins!"
+                ) : (
+                  "Match Complete"
+                )}
               </h2>
             </>
           ) : (

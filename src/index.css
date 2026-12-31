@@ -103,3 +103,124 @@ a,
   animation: scopaPop 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Card deal entrance animation */
+@keyframes cardDealIn {
+  from {
+    opacity: 0;
+    transform: translateY(-0.9rem) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-card-deal {
+  animation: cardDealIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Card landing onto tabletop animation */
+@keyframes cardLand {
+  from {
+    opacity: 0;
+    transform: translateY(0.85rem) scale(1.1);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-card-land {
+  animation: cardLand 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Brief capture highlight pulse before cards clear the table */
+@keyframes cardCapturePulse {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.1) translateY(-0.25rem);
+  }
+  100% {
+    transform: scale(1.06) translateY(-0.2rem);
+  }
+}
+
+.animate-card-capture {
+  animation: cardCapturePulse 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Lightweight pure-CSS win confetti */
+@keyframes confettiFall {
+  0% {
+    opacity: 0;
+    transform: translateY(-10vh) translateX(0) rotate(0deg);
+  }
+  10% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(105vh) translateX(var(--confetti-drift, 24px)) rotate(540deg);
+  }
+}
+
+.animate-confetti {
+  animation: confettiFall var(--confetti-duration, 2.6s) cubic-bezier(0.25, 0.46, 0.45, 0.94) var(--confetti-delay, 0s) forwards;
+}
+
+@keyframes coinFall {
+  0% {
+    opacity: 0;
+    transform: translateY(-10vh) translateX(0) rotateY(0deg) rotateZ(0deg);
+  }
+  10% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(105vh) translateX(var(--confetti-drift, 18px)) rotateY(720deg) rotateZ(180deg);
+  }
+}
+
+.animate-coin-fall {
+  animation: coinFall var(--confetti-duration, 2.6s) cubic-bezier(0.25, 0.46, 0.45, 0.94) var(--confetti-delay, 0s) forwards;
+}
+
+@keyframes trophyPop {
+  0% {
+    transform: scale(0.5);
+  }
+  60% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-trophy-pop {
+  display: inline-block;
+  animation: trophyPop 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-card-deal,
+  .animate-card-land,
+  .animate-card-capture,
+  .animate-scopa-pop,
+  .animate-confetti,
+  .animate-coin-fall,
+  .animate-trophy-pop {
+    animation-duration: 0.01ms !important;
+  }
+}
+

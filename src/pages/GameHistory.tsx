@@ -1069,7 +1069,7 @@ export default function GameHistory() {
                       : "text-emerald-200 hover:text-white hover:bg-emerald-900/60"
                   }`}
                 >
-                  All Games ({tableHistory.length})
+                  Game Log ({tableHistory.length})
                 </button>
               </>
             )}
@@ -1105,12 +1105,12 @@ export default function GameHistory() {
             </div>
           )}
 
-          {/* 5. All Games View (Chronological Table Games List) */}
+          {/* 5. Game Log View (Chronological Table Games List) */}
           {effectiveView === "all" && (
             <div
               id="all-games-panel"
               role="tabpanel"
-              aria-label="All Games"
+              aria-label="Game Log"
               className="space-y-3 sm:space-y-4 pb-2 animate-fade-in"
             >
               {tableHistory.map(renderGameCard)}
