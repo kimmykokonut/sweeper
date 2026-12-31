@@ -119,7 +119,7 @@ a,
   animation: cardDealIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Card landing onto tabletop animation */
+/* Card landing onto tabletop animation (from player hand below) */
 @keyframes cardLand {
   from {
     opacity: 0;
@@ -133,6 +133,22 @@ a,
 
 .animate-card-land {
   animation: cardLand 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Card landing onto tabletop animation (from CPU hand above) */
+@keyframes cardLandFromTop {
+  from {
+    opacity: 0;
+    transform: translateY(-0.85rem) scale(1.1);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-card-land-cpu {
+  animation: cardLandFromTop 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Brief capture highlight pulse before cards clear the table */
@@ -215,6 +231,7 @@ a,
 @media (prefers-reduced-motion: reduce) {
   .animate-card-deal,
   .animate-card-land,
+  .animate-card-land-cpu,
   .animate-card-capture,
   .animate-scopa-pop,
   .animate-confetti,

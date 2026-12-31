@@ -9,7 +9,9 @@ import {
   playCpuScopaSound,
   playMatchLoseSound,
   playMatchWinSound,
+  playRoundCompleteSound,
   playScopaSound,
+  playSettebelloSound,
   saveSoundMuted,
 } from "./scopaSounds";
 
@@ -51,6 +53,8 @@ describe("scopaSounds", () => {
     expect(() => playCardDeal(false)).not.toThrow();
     expect(() => playScopaSound(false)).not.toThrow();
     expect(() => playCpuScopaSound(false)).not.toThrow();
+    expect(() => playSettebelloSound(false)).not.toThrow();
+    expect(() => playRoundCompleteSound(false)).not.toThrow();
     expect(() => playMatchWinSound(false)).not.toThrow();
     expect(() => playMatchLoseSound(false)).not.toThrow();
   });

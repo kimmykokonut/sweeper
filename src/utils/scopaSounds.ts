@@ -336,6 +336,38 @@ export function playCpuScopaSound(muted: boolean): void {
 }
 
 /**
+ * Soft two-note chime when a non-final round finishes and the score summary appears.
+ */
+export function playRoundCompleteSound(muted: boolean): void {
+  if (muted) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    playCoinChime(ctx, 659.25, now, 0.32, 0.055); // E5
+    playCoinChime(ctx, 880.0, now + 0.1, 0.42, 0.055); // A5
+  } catch {
+    // Ignore audio synthesis errors
+  }
+}
+
+/**
+ * Crisp golden coin sparkle layered onto captures that claim the Settebello (7 of Coins).
+ */
+export function playSettebelloSound(muted: boolean): void {
+  if (muted) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    playCoinChime(ctx, 987.77, now + 0.06, 0.28, 0.055); // B5
+    playCoinChime(ctx, 1318.51, now + 0.14, 0.38, 0.06); // E6
+  } catch {
+    // Ignore audio synthesis errors
+  }
+}
+
+/**
  * Clean celebratory coin-bell chord when the player wins the match.
  */
 export function playMatchWinSound(muted: boolean): void {

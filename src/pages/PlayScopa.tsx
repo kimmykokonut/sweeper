@@ -35,7 +35,9 @@ import {
   playCpuScopaSound,
   playMatchLoseSound,
   playMatchWinSound,
+  playRoundCompleteSound,
   playScopaSound,
+  playSettebelloSound,
   saveSoundMuted,
 } from "../utils/scopaSounds";
 import { useToast } from "../context/ToastContext";
@@ -47,8 +49,13 @@ import RoundSummaryModal from "../components/play/RoundSummaryModal";
 const CPU_THINK_DELAY_MS = 600;
 const CPU_CAPTURE_PREVIEW_MS = 800;
 const HUMAN_CAPTURE_PREVIEW_MS = 320;
+const MID_ROUND_REDEAL_DELAY_MS = 450;
 const ROUND_END_DELAY_MS = 1100;
 const SCOPA_BANNER_MS = 1350;
+
+function isSettebelloCard(card: ScopaCard): boolean {
+  return card.suit === "coins" && card.value === "seven";
+}
 
 export default function PlayScopa() {
   const navigate = useNavigate();
@@ -78,7 +85,10 @@ export default function PlayScopa() {
   const [scopaBanner, setScopaBanner] = useState<{
     id: number;
     scorerName: string;
+    player: ScopaRole;
   } | null>(null);
+  const [redealDelayMs, setRedealDelayMs] = useState<number | null>(null);
+  const isMidRoundDealing = redealDelayMs !== null;
 
   const handleToggleMute = () => {
     setIsMuted((prev) => {
@@ -99,6 +109,32 @@ export default function PlayScopa() {
     return () => window.clearTimeout(timer);
   }, [scopaBanner]);
 
+  // Brief empty-hand pause before mid-round re-deal cards fan in with deal SFX
+  useEffect(() => {
+    if (redealDelayMs === null) return;
+    const timer = window.setTimeout(() => {
+      setRedealDelayMs(null);
+      playCardDeal(isMuted, 3);
+    }, redealDelayMs);
+    return () => window.clearTimeout(timer);
+  }, [redealDelayMs, isMuted]);
+
+  // Escape key closes capture picker or deselects active hand card
+  useEffect(() => {
+    if (!pendingCaptureOptions && !selectedCardId) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (pendingCaptureOptions) {
+        setPendingCaptureOptions(null);
+        setSelectedCardId(null);
+      } else if (selectedCardId) {
+        setSelectedCardId(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [pendingCaptureOptions, selectedCardId]);
+
   // Brief visual beat at the end of a round before revealing RoundSummaryModal
   useEffect(() => {
     if (!match || !match.currentRound.isRoundOver || isRoundSummaryVisible) {
@@ -117,6 +153,8 @@ export default function PlayScopa() {
         } else {
           playMatchLoseSound(isMuted);
         }
+      } else {
+        playRoundCompleteSound(isMuted);
       }
     }, delay);
 
@@ -146,12 +184,22 @@ export default function PlayScopa() {
       const prevStockCount = currentMatch.currentRound.stock.length;
       const nextRound = applyMove(currentMatch.currentRound, move);
 
+      const claimedSettebello =
+        (move.captured.length > 0 &&
+          (isSettebelloCard(move.card) ||
+            move.captured.some(isSettebelloCard))) ||
+        Boolean(nextRound.lastPlay?.sweptTableCards?.some(isSettebelloCard));
+
       if (nextRound.lastPlay?.isScopa) {
         const isHumanScopa = nextRound.lastPlay.player === "human";
         const who = isHumanScopa
           ? currentMatch.players[0].name
           : currentMatch.players[1].name;
-        setScopaBanner({ id: Date.now(), scorerName: who });
+        setScopaBanner({
+          id: Date.now(),
+          scorerName: who,
+          player: nextRound.lastPlay.player,
+        });
         if (isHumanScopa) {
           playScopaSound(isMuted);
         } else {
@@ -159,13 +207,23 @@ export default function PlayScopa() {
         }
       } else if (move.captured.length > 0) {
         playCardCapture(isMuted);
+        if (claimedSettebello) {
+          playSettebelloSound(isMuted);
+        }
       } else {
         playCardPlace(isMuted);
+        if (claimedSettebello) {
+          playSettebelloSound(isMuted);
+        }
       }
 
-      // Play deal sound when a mid-round re-deal distributes fresh hands
+      // Hold a brief empty-hand beat before fresh mid-round hands fan in
       if (nextRound.stock.length < prevStockCount) {
-        window.setTimeout(() => playCardDeal(isMuted, 3), 180);
+        setRedealDelayMs(
+          nextRound.lastPlay?.isScopa
+            ? SCOPA_BANNER_MS
+            : MID_ROUND_REDEAL_DELAY_MS,
+        );
       }
 
       if (nextRound.isRoundOver) {
@@ -210,7 +268,8 @@ export default function PlayScopa() {
       match.isFinished ||
       match.currentRound.isRoundOver ||
       pendingCapture ||
-      scopaBanner
+      scopaBanner ||
+      isMidRoundDealing
     ) {
       return;
     }
@@ -227,7 +286,7 @@ export default function PlayScopa() {
     }, CPU_THINK_DELAY_MS);
 
     return () => window.clearTimeout(timer);
-  }, [match, pendingCapture, scopaBanner, resolveMove, isMuted]);
+  }, [match, pendingCapture, scopaBanner, isMidRoundDealing, resolveMove, isMuted]);
 
   // Step 2 for any capture (human or CPU): show paired card flash, then resolve
   useEffect(() => {
@@ -282,6 +341,7 @@ export default function PlayScopa() {
     setSelectedCardId(null);
     setPendingCaptureOptions(null);
     setPendingCapture(null);
+    setRedealDelayMs(null);
     setIsRoundSummaryVisible(false);
     playCardDeal(isMuted, 4);
     persistMatch(newMatch);
@@ -290,6 +350,7 @@ export default function PlayScopa() {
   const handleResumeMatch = () => {
     if (savedMatch && !savedMatch.isFinished) {
       setPendingCapture(null);
+      setRedealDelayMs(null);
       setIsRoundSummaryVisible(savedMatch.currentRound.isRoundOver);
       setMatch(savedMatch);
     }
@@ -300,6 +361,7 @@ export default function PlayScopa() {
     setSavedMatch(null);
     setMatch(null);
     setPendingCapture(null);
+    setRedealDelayMs(null);
     setIsRoundSummaryVisible(false);
     showToast("Unfinished CPU match discarded");
   };
@@ -316,6 +378,7 @@ export default function PlayScopa() {
     setSelectedCardId(null);
     setPendingCaptureOptions(null);
     setPendingCapture(null);
+    setRedealDelayMs(null);
     setIsRoundSummaryVisible(false);
     playCardDeal(isMuted, 4);
     persistMatch({
@@ -338,6 +401,7 @@ export default function PlayScopa() {
     setSelectedCardId(null);
     setPendingCaptureOptions(null);
     setPendingCapture(null);
+    setRedealDelayMs(null);
     setMatch(null);
   };
 
@@ -389,7 +453,8 @@ export default function PlayScopa() {
     round.currentTurn === "human" &&
     !round.isRoundOver &&
     !match.isFinished &&
-    !pendingCapture;
+    !pendingCapture &&
+    !isMidRoundDealing;
 
   const latestCompletedRound = match.rounds[match.rounds.length - 1];
   const humanScore = latestCompletedRound?.cumulativeTotals[human.id] ?? 0;
@@ -433,10 +498,32 @@ export default function PlayScopa() {
     }
   };
 
-  const newlyLandedTableCardId =
+  const newlyLandedInfo =
     round.lastPlay && round.lastPlay.captured.length === 0
-      ? round.lastPlay.card.id
+      ? { id: round.lastPlay.card.id, player: round.lastPlay.player }
       : null;
+
+  const isSettebelloNarration = (() => {
+    if (pendingCapture) {
+      return (
+        isSettebelloCard(pendingCapture.move.card) ||
+        pendingCapture.move.captured.some(isSettebelloCard)
+      );
+    }
+    if (selectedCard) return false;
+    if (!round.lastPlay) return false;
+    if (
+      round.isRoundOver &&
+      round.lastPlay.sweptTableCards?.some(isSettebelloCard)
+    ) {
+      return true;
+    }
+    return (
+      round.lastPlay.captured.length > 0 &&
+      (isSettebelloCard(round.lastPlay.card) ||
+        round.lastPlay.captured.some(isSettebelloCard))
+    );
+  })();
 
   const narrationText = (() => {
     // Visual capture preview beat (either your capture or CPU's)
@@ -490,7 +577,15 @@ export default function PlayScopa() {
 
   const cardBackImg = getCardBackImage(deckStyle);
   const isCpuTurn =
-    round.currentTurn === "cpu" && !round.isRoundOver && !match.isFinished;
+    round.currentTurn === "cpu" &&
+    !round.isRoundOver &&
+    !match.isFinished &&
+    !isMidRoundDealing;
+  const visibleCpuHand = isMidRoundDealing ? [] : round.hands.cpu;
+  const visibleHumanHand = isMidRoundDealing ? [] : round.hands.human;
+  const displayedStockCount = isMidRoundDealing
+    ? round.stock.length + round.hands.human.length + round.hands.cpu.length
+    : round.stock.length;
 
   // Always 4 cards across (5 across only if 9+ cards pile up), responsive to width & height
   const tableCardSizeClass =
@@ -615,14 +710,14 @@ export default function PlayScopa() {
 
           {/* Mini Deck Card-Back with Count + "left" Overlaid on Top */}
           <div
-            title={`${round.stock.length} cards left in deck`}
-            aria-label={`${round.stock.length} cards left in deck`}
+            title={`${displayedStockCount} cards left in deck`}
+            aria-label={`${displayedStockCount} cards left in deck`}
             className="relative w-9 sm:w-10 aspect-[250/413] shrink-0"
           >
             <div
               aria-hidden="true"
               className={`absolute inset-0 translate-x-[2px] translate-y-[2px] rounded-sm bg-emerald-950/80 ring-1 ring-white/15 transition-opacity ${
-                round.stock.length === 0 ? "opacity-30" : "opacity-100"
+                displayedStockCount === 0 ? "opacity-30" : "opacity-100"
               }`}
             />
             {cardBackImg ? (
@@ -631,20 +726,20 @@ export default function PlayScopa() {
                 alt=""
                 aria-hidden="true"
                 className={`relative size-full object-cover rounded-sm ring-1 ring-white/30 shadow-md transition-opacity ${
-                  round.stock.length === 0 ? "opacity-35" : "opacity-100"
+                  displayedStockCount === 0 ? "opacity-35" : "opacity-100"
                 }`}
               />
             ) : (
               <div
                 className={`relative size-full rounded-sm bg-emerald-900 ring-1 ring-yellow-400/50 transition-opacity ${
-                  round.stock.length === 0 ? "opacity-35" : "opacity-100"
+                  displayedStockCount === 0 ? "opacity-35" : "opacity-100"
                 }`}
               />
             )}
             <span className="absolute inset-0 flex items-center justify-center">
               <span className="flex flex-col items-center px-1.5 py-0.5 rounded-md bg-emerald-950/85 shadow-xs">
                 <span className="text-[11px] sm:text-xs font-extrabold text-yellow-300 leading-none tabular-nums">
-                  {round.stock.length}
+                  {displayedStockCount}
                 </span>
                 <span className="text-[8px] sm:text-[9px] font-semibold text-emerald-200/90 leading-tight">
                   left
@@ -678,7 +773,7 @@ export default function PlayScopa() {
             }`}
           >
             {[0, 1, 2].map((slotIndex) => {
-              const card = round.hands.cpu[slotIndex];
+              const card = visibleCpuHand[slotIndex];
               const isRevealingCpuCard =
                 Boolean(card) &&
                 pendingCapture?.player === "cpu" &&
@@ -742,12 +837,14 @@ export default function PlayScopa() {
                 (Boolean(selectedCard) &&
                   highlightedTableCardIds.size > 0 &&
                   !isHumanTarget);
-              const isNewlyLanded = newlyLandedTableCardId === card.id;
+              const isNewlyLanded = newlyLandedInfo?.id === card.id;
 
               const animClass = isActivelyCapturing
                 ? "animate-card-capture"
                 : isNewlyLanded
-                  ? "animate-card-land"
+                  ? newlyLandedInfo.player === "cpu"
+                    ? "animate-card-land-cpu"
+                    : "animate-card-land"
                   : "animate-card-deal";
 
               return (
@@ -782,16 +879,23 @@ export default function PlayScopa() {
         {/* Quiet Narration Pill (fixed height so layout never shifts when empty) */}
         <div className="w-full max-w-md min-h-[1.85rem] flex items-center justify-center">
           {narrationText && (
-            <p
+            <div
               aria-live="polite"
-              className={`max-w-full text-center text-xs sm:text-sm font-semibold rounded-full px-3.5 py-1 truncate transition-colors ${
-                selectedCard || pendingCapture?.player === "human"
-                  ? "bg-yellow-400/20 text-yellow-200 ring-1 ring-yellow-400/50"
-                  : "bg-emerald-950/50 text-emerald-100/95"
+              className={`max-w-full inline-flex items-center gap-1.5 text-center text-xs sm:text-sm font-semibold rounded-full px-3.5 py-1 transition-colors ${
+                isSettebelloNarration
+                  ? "bg-yellow-400/25 text-yellow-200 ring-1 ring-yellow-400/70 shadow-xs shadow-yellow-400/20"
+                  : selectedCard || pendingCapture?.player === "human"
+                    ? "bg-yellow-400/20 text-yellow-200 ring-1 ring-yellow-400/50"
+                    : "bg-emerald-950/50 text-emerald-100/95"
               }`}
             >
-              {narrationText}
-            </p>
+              <span className="truncate">{narrationText}</span>
+              {isSettebelloNarration && (
+                <span className="shrink-0 text-[10px] sm:text-xs font-extrabold uppercase tracking-wide px-1.5 py-0.25 rounded-full bg-yellow-400 text-emerald-950">
+                  ★ Settebello
+                </span>
+              )}
+            </div>
           )}
         </div>
 
@@ -804,7 +908,7 @@ export default function PlayScopa() {
           }`}
         >
           {[0, 1, 2].map((slotIndex) => {
-            const card = round.hands.human[slotIndex];
+            const card = visibleHumanHand[slotIndex];
             if (!card) {
               return (
                 <div
@@ -857,14 +961,32 @@ export default function PlayScopa() {
           aria-live="assertive"
           className="fixed inset-0 z-[58] pointer-events-none flex items-center justify-center px-4"
         >
-          <div className="animate-scopa-pop flex flex-col items-center gap-1 rounded-3xl bg-emerald-950/90 border-2 border-yellow-400 px-8 py-5 shadow-2xl shadow-yellow-400/30 backdrop-blur-xs">
+          <div
+            className={`animate-scopa-pop flex flex-col items-center gap-1 rounded-3xl bg-emerald-950/90 border-2 px-8 py-5 shadow-2xl backdrop-blur-xs ${
+              scopaBanner.player === "human"
+                ? "border-yellow-400 shadow-yellow-400/30"
+                : "border-rose-400/90 shadow-rose-500/25"
+            }`}
+          >
             <span className="text-4xl sm:text-5xl leading-none" aria-hidden="true">
               🧹
             </span>
-            <span className="text-3xl sm:text-4xl font-black tracking-wider text-yellow-300 drop-shadow-md">
+            <span
+              className={`text-3xl sm:text-4xl font-black tracking-wider drop-shadow-md ${
+                scopaBanner.player === "human"
+                  ? "text-yellow-300"
+                  : "text-rose-300"
+              }`}
+            >
               SCOPA!
             </span>
-            <span className="text-sm sm:text-base font-bold text-emerald-100">
+            <span
+              className={`text-sm sm:text-base font-bold ${
+                scopaBanner.player === "human"
+                  ? "text-emerald-100"
+                  : "text-rose-100/90"
+              }`}
+            >
               {scopaBanner.scorerName} +1 pt
             </span>
           </div>
