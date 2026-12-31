@@ -4,6 +4,7 @@ import Layout from "./components/Layout";
 import Home from "./pages/Home";
 import Primiera from "./pages/Primiera";
 import ScoreCard from "./pages/ScoreCard";
+import PlayScopa from "./pages/PlayScopa";
 import GameHistory from "./pages/GameHistory";
 import ErrorPage from "./pages/ErrorPage";
 
@@ -20,6 +21,11 @@ const router = createHashRouter([
         handle: { title: "Primiera Calculator" },
       },
       { path: "score", element: <ScoreCard />, handle: { title: "Scorecard" } },
+      {
+        path: "play",
+        element: <PlayScopa />,
+        handle: { title: "Play vs. CPU" },
+      },
       {
         path: "history",
         element: <GameHistory />,

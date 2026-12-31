@@ -276,3 +276,10 @@ export const getCardBackImage = (
 ): string | undefined => {
   return DECK_BACK_IMAGES[deckStyle];
 };
+
+export function formatCardLabel(suit: Suits, value: CardValue): string {
+  const suitData = CARD_DATA[suit];
+  const cardDef = suitData.cards.find((c) => c.value === value);
+  const valueLabel = cardDef?.displayName ?? value;
+  return `${valueLabel} of ${suitData.name}`;
+}

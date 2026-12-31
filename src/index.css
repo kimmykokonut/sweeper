@@ -76,3 +76,30 @@ a,
   animation: fadeIn 0.2s ease-out forwards;
 }
 
+/* Center-screen Scopa celebration animation */
+@keyframes scopaPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.65) translateY(0.5rem);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.08) translateY(0);
+  }
+  35% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.92) translateY(-0.5rem);
+  }
+}
+
+.animate-scopa-pop {
+  animation: scopaPop 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
